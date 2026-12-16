@@ -1,0 +1,43 @@
+# A 股决策台-Gavin Gu
+
+上证指数 + 科创50 的每日复盘与决策页：阶段判断（下跌 / 超跌 / 止跌待确认 / 右侧确认 / 上升 / 震荡）+ 三项确认分批、区间预测与台账检验、44 个中证主题指数的主线排名、估值与外部环境。
+
+当前版本：**代码包 2026-12-16a**，数据截至 **2026-12-16 收盘**。
+
+## 仓库结构
+
+| 路径 | 说明 |
+|---|---|
+| `index.html` | Claude 版页面（claude.ai artifact「A 股决策台 · Claude 版」的导出，署名已替换） |
+| `data/ledger.json`、`data/history.json` | Claude 版台账与资金面存档（截至 2026-12-16） |
+| `pipeline/bundle.json` | 每日任务代码包：全部源码打成一个 JSON（`files` 字段：路径 → 内容），`version` 字段为版本号 |
+| `workbuddy/` | **WorkBuddy 版的发布目录**：服务壳 `app.py`（srv-1.2）+ 代码包原样还原的 `pipeline/` + 起点数据 `data/` |
+| `docs/WorkBuddy部署.md` | WorkBuddy 部署、验收与每日运行说明 |
+| `docs/强度检验-2026-12-16.md` | 「弱势里的反弹强度能否提升准确度」的检验记录（结论：不改模型） |
+| `manifest.json`、`verify.sh` | 文件清单与 sha256 校验 |
+
+## 两个版本
+
+| 版本 | 谁来跑 | 页面 |
+|---|---|---|
+| Claude 版 | Claude 的每日任务（工作日 18:30），结果发布到 claude.ai artifact | `index.html` 是它的导出 |
+| Workbuddy 版 | WorkBuddy 平台上的 Python 服务（`workbuddy/app.py`），工作日 18:30 后自动或手动触发（与 Claude 版对齐） | A股决策台（WorkBuddy 平台，链接带访问口令，不公开） |
+
+两版用同一份代码包，计算完全相同，只有标题与版本标注不同；台账各自累积。同一天的结论应逐行一致，不一致视为故障。
+
+## 本地运行
+
+```bash
+cd workbuddy
+pip install -r requirements.txt
+PORT=8000 REBUILD_TOKEN=<任意字符串> python3 app.py        # 打开 http://localhost:8000
+# 强制重建一次（约 4 分钟）：
+curl -X POST -H "X-Token: <同上>" "http://localhost:8000/api/rebuild?force=1"
+```
+
+只跑计算、不起服务：在 `workbuddy/pipeline/` 下建 `work/`，放入 `ledger_prev.json`、`history_prev.json`，运行 `python3 pipeline.py`。退出码 0 = 成功（产出 `out/hk-dashboard.html` 等），3 = 无新收盘数据，1 = 失败。
+
+## 更新记录
+
+- 2026-12-16：「指数策略看板」作废，WorkBuddy 只保留 A股决策台一个站点。同步到代码包 2026-12-16a（美国与欧元区宏观改为实时取数）；新增 `workbuddy/` 发布目录与部署说明；完成「反弹强度」检验，不改模型。
+- 2026-12-10：首次导出（代码包 2026-12-09a）。

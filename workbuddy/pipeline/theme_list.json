@@ -1,0 +1,836 @@
+{
+ "source": "csindex.com.cn（中证指数官网）",
+ "frozen_from": "A 股指数监测站 /api/theme/list.json，2026-11-05 固化为本地配置",
+ "meta": {
+  "group_cluster_tier": "《主线指数池改造方案》第 3 节第 2 条：tier=1 第一档（相关≥0.975，合并），tier=2 第二档（0.94–0.975，保留排名、候选同组只显示一个），0 不分档",
+  "publish_date": "中证指数列表接口 publishDate（2026-10-31 实测）",
+  "price_fields": "open/high/low 以中证源为准，源未提供的日期为 null",
+  "etf_mapping": "执行 ETF 取以该指数为业绩基准者；近 1 年跟踪误差 ≥5% 的不挂（usable=false，保留 candidate）"
+ },
+ "items": [
+  {
+   "code": "H30590",
+   "name": "机器人",
+   "group": "科技/算力",
+   "cluster": "机器人",
+   "tier": 0,
+   "publish_date": "2015-02-10",
+   "total_return": false,
+   "source_code": "H30590",
+   "etf": {
+    "code": "sh562500",
+    "name": "机器人ETF",
+    "te_1y_pct": 2.32,
+    "usable": true
+   },
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "930601",
+   "name": "中证软件",
+   "group": "科技/算力",
+   "cluster": "软件",
+   "tier": 0,
+   "publish_date": "2015-03-10",
+   "total_return": false,
+   "source_code": "930601",
+   "etf": {
+    "code": "sz159852",
+    "name": "软件ETF",
+    "te_1y_pct": 3.3,
+    "usable": true
+   },
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "930901",
+   "name": "动漫游戏",
+   "group": "科技/算力",
+   "cluster": "动漫游戏",
+   "tier": 0,
+   "publish_date": "2016-10-18",
+   "total_return": false,
+   "source_code": "930901",
+   "etf": {
+    "code": "sz159869",
+    "name": "游戏ETF",
+    "te_1y_pct": 3.08,
+    "usable": true
+   },
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "931247",
+   "name": "中证信创",
+   "group": "科技/算力",
+   "cluster": "信创",
+   "tier": 0,
+   "publish_date": "2012-12-21",
+   "total_return": false,
+   "source_code": "931247",
+   "etf": null,
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "930851",
+   "name": "云计算",
+   "group": "科技/算力",
+   "cluster": "云计算",
+   "tier": 0,
+   "publish_date": "2016-07-20",
+   "total_return": false,
+   "source_code": "930851",
+   "etf": {
+    "code": "sh516510",
+    "name": "云计算ETF",
+    "te_1y_pct": 4.33,
+    "usable": true
+   },
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "930712",
+   "name": "CS物联网",
+   "group": "科技/算力",
+   "cluster": "消费电子",
+   "tier": 2,
+   "publish_date": "2015-07-31",
+   "total_return": false,
+   "source_code": "930712",
+   "etf": null,
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "931071",
+   "name": "人工智能",
+   "group": "科技/算力",
+   "cluster": "AI",
+   "tier": 2,
+   "publish_date": "2018-11-21",
+   "total_return": false,
+   "source_code": "931071",
+   "etf": {
+    "code": "sh515980",
+    "name": "人工智能ETF",
+    "te_1y_pct": 3.71,
+    "usable": true
+   },
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "932087",
+   "name": "集成电路",
+   "group": "科技/算力",
+   "cluster": "半导体",
+   "tier": 1,
+   "publish_date": "2023-03-29",
+   "total_return": false,
+   "source_code": "932087",
+   "etf": null,
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "931494",
+   "name": "消费电子",
+   "group": "科技/算力",
+   "cluster": "消费电子",
+   "tier": 2,
+   "publish_date": "2020-06-12",
+   "total_return": false,
+   "source_code": "931494",
+   "etf": {
+    "code": null,
+    "name": null,
+    "te_1y_pct": 9.6,
+    "usable": false,
+    "candidate": {
+     "code": "sz159732",
+     "name": "消费电子ETF"
+    },
+    "note": "跟踪误差 9.6% ≥ 5%，按方案第 6 节不挂执行 ETF"
+   },
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "H30007",
+   "name": "芯片产业",
+   "group": "科技/算力",
+   "cluster": "半导体",
+   "tier": 1,
+   "publish_date": "2012-12-20",
+   "total_return": false,
+   "source_code": "H30007",
+   "etf": {
+    "code": "sh512760",
+    "name": "芯片ETF",
+    "te_1y_pct": 4.33,
+    "usable": true
+   },
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "H30184",
+   "name": "半导体",
+   "group": "科技/算力",
+   "cluster": "半导体",
+   "tier": 1,
+   "publish_date": "2013-07-15",
+   "total_return": false,
+   "source_code": "H30184",
+   "etf": {
+    "code": "sh512480",
+    "name": "半导体ETF",
+    "te_1y_pct": 4.49,
+    "usable": true
+   },
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "931079",
+   "name": "5G通信",
+   "group": "科技/算力",
+   "cluster": "通信",
+   "tier": 2,
+   "publish_date": "2019-04-25",
+   "total_return": false,
+   "source_code": "931079",
+   "etf": {
+    "code": "sh515050",
+    "name": "5G通信ETF",
+    "te_1y_pct": 3.6,
+    "usable": true
+   },
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "931743",
+   "name": "半导体材料设备",
+   "group": "科技/算力",
+   "cluster": "半导体设备",
+   "tier": 0,
+   "publish_date": "2012-12-21",
+   "total_return": false,
+   "source_code": "931743",
+   "etf": {
+    "code": null,
+    "name": null,
+    "te_1y_pct": 13.23,
+    "usable": false,
+    "candidate": {
+     "code": "sh561980",
+     "name": "半导体设备ETF"
+    },
+    "note": "跟踪误差 13.23% ≥ 5%，按方案第 6 节不挂执行 ETF"
+   },
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "931723",
+   "name": "光通信",
+   "group": "科技/算力",
+   "cluster": "通信",
+   "tier": 2,
+   "publish_date": "2023-10-31",
+   "total_return": false,
+   "source_code": "931723",
+   "etf": {
+    "code": null,
+    "name": null,
+    "te_1y_pct": 11.78,
+    "usable": false,
+    "candidate": {
+     "code": "sh515880",
+     "name": "通信ETF"
+    },
+    "note": "跟踪误差 11.78% ≥ 5%，按方案第 6 节不挂执行 ETF"
+   },
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "932580",
+   "name": "存储芯片臻选",
+   "group": "科技/算力",
+   "cluster": "半导体",
+   "tier": 2,
+   "publish_date": "2026-08-03",
+   "total_return": false,
+   "source_code": "932580",
+   "etf": null,
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "932666",
+   "name": "PCB",
+   "group": "科技/算力",
+   "cluster": "PCB",
+   "tier": 0,
+   "publish_date": "2026-03-31",
+   "total_return": false,
+   "source_code": "932666",
+   "etf": null,
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "932636",
+   "name": "人工智能应用",
+   "group": "科技/算力",
+   "cluster": "AI",
+   "tier": 2,
+   "publish_date": "2026-09-02",
+   "total_return": false,
+   "source_code": "932636",
+   "etf": null,
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "H30199",
+   "name": "电力指数",
+   "group": "新能源/电力",
+   "cluster": "电力",
+   "tier": 0,
+   "publish_date": "2013-07-15",
+   "total_return": false,
+   "source_code": "H30199",
+   "etf": {
+    "code": "sz159611",
+    "name": "电力ETF",
+    "te_1y_pct": 3.15,
+    "usable": true
+   },
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "931746",
+   "name": "储能产业",
+   "group": "新能源/电力",
+   "cluster": "储能",
+   "tier": 0,
+   "publish_date": "2015-06-11",
+   "total_return": false,
+   "source_code": "931746",
+   "etf": null,
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "930997",
+   "name": "新能源车",
+   "group": "新能源/电力",
+   "cluster": "锂电",
+   "tier": 2,
+   "publish_date": "2017-07-19",
+   "total_return": false,
+   "source_code": "930997",
+   "etf": {
+    "code": null,
+    "name": null,
+    "te_1y_pct": 12.44,
+    "usable": false,
+    "candidate": {
+     "code": "sh516160",
+     "name": "新能源ETF"
+    },
+    "note": "跟踪误差 12.44% ≥ 5%，按方案第 6 节不挂执行 ETF"
+   },
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "931672",
+   "name": "风电产业",
+   "group": "新能源/电力",
+   "cluster": "风电",
+   "tier": 0,
+   "publish_date": "2021-04-29",
+   "total_return": false,
+   "source_code": "931672",
+   "etf": null,
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "931151",
+   "name": "光伏产业",
+   "group": "新能源/电力",
+   "cluster": "光伏",
+   "tier": 0,
+   "publish_date": "2019-04-22",
+   "total_return": false,
+   "source_code": "931151",
+   "etf": {
+    "code": "sh515790",
+    "name": "光伏ETF",
+    "te_1y_pct": 4.08,
+    "usable": true
+   },
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "931994",
+   "name": "电网设备主题",
+   "group": "新能源/电力",
+   "cluster": "电网设备",
+   "tier": 0,
+   "publish_date": "2022-10-11",
+   "total_return": false,
+   "source_code": "931994",
+   "etf": {
+    "code": "sz159326",
+    "name": "电网设备ETF",
+    "te_1y_pct": 2.98,
+    "usable": true
+   },
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "931719",
+   "name": "CS电池",
+   "group": "新能源/电力",
+   "cluster": "锂电",
+   "tier": 2,
+   "publish_date": "2013-07-15",
+   "total_return": false,
+   "source_code": "931719",
+   "etf": {
+    "code": null,
+    "name": null,
+    "te_1y_pct": 10.96,
+    "usable": false,
+    "candidate": {
+     "code": "sz159755",
+     "name": "电池ETF"
+    },
+    "note": "跟踪误差 10.96% ≥ 5%，按方案第 6 节不挂执行 ETF"
+   },
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "H30217",
+   "name": "医疗器械",
+   "group": "医药",
+   "cluster": "医疗器械",
+   "tier": 0,
+   "publish_date": "2013-07-15",
+   "total_return": false,
+   "source_code": "H30217",
+   "etf": {
+    "code": "sz159883",
+    "name": "医疗器械ETF",
+    "te_1y_pct": 3.37,
+    "usable": true
+   },
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "930743",
+   "name": "中证生科",
+   "group": "医药",
+   "cluster": "创新药",
+   "tier": 1,
+   "publish_date": "2015-08-26",
+   "total_return": false,
+   "source_code": "930743",
+   "etf": {
+    "code": "sz159837",
+    "name": "生物科技ETF",
+    "te_1y_pct": 3.37,
+    "usable": true
+   },
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "931152",
+   "name": "CS创新药",
+   "group": "医药",
+   "cluster": "创新药",
+   "tier": 1,
+   "publish_date": "2019-04-22",
+   "total_return": false,
+   "source_code": "931152",
+   "etf": {
+    "code": "sz159992",
+    "name": "创新药ETF",
+    "te_1y_pct": 2.63,
+    "usable": true
+   },
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "930622",
+   "name": "CSSW白酒",
+   "group": "消费",
+   "cluster": "白酒",
+   "tier": 0,
+   "publish_date": "2015-04-23",
+   "total_return": false,
+   "source_code": "930622",
+   "etf": {
+    "code": "sh512690",
+    "name": "酒ETF",
+    "te_1y_pct": 4.64,
+    "usable": true
+   },
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "H30192",
+   "name": "食品",
+   "group": "消费",
+   "cluster": "食品",
+   "tier": 0,
+   "publish_date": "2013-07-15",
+   "total_return": false,
+   "source_code": "H30192",
+   "etf": {
+    "code": null,
+    "name": null,
+    "te_1y_pct": 12.92,
+    "usable": false,
+    "candidate": {
+     "code": "sz159928",
+     "name": "消费ETF"
+    },
+    "note": "跟踪误差 12.92% ≥ 5%，按方案第 6 节不挂执行 ETF"
+   },
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "930697",
+   "name": "家用电器",
+   "group": "消费",
+   "cluster": "家用电器",
+   "tier": 0,
+   "publish_date": "2015-07-07",
+   "total_return": false,
+   "source_code": "930697",
+   "etf": {
+    "code": "sz159996",
+    "name": "家电ETF",
+    "te_1y_pct": 3.61,
+    "usable": true
+   },
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "931778",
+   "name": "农牧主题",
+   "group": "消费",
+   "cluster": "农牧",
+   "tier": 0,
+   "publish_date": "2017-07-21",
+   "total_return": false,
+   "source_code": "931778",
+   "etf": {
+    "code": null,
+    "name": null,
+    "te_1y_pct": 8.2,
+    "usable": false,
+    "candidate": {
+     "code": "sz159825",
+     "name": "农业ETF"
+    },
+    "note": "跟踪误差 8.2% ≥ 5%，按方案第 6 节不挂执行 ETF"
+   },
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "930606",
+   "name": "中证钢铁",
+   "group": "周期",
+   "cluster": "钢铁",
+   "tier": 0,
+   "publish_date": "2015-03-31",
+   "total_return": false,
+   "source_code": "930606",
+   "etf": {
+    "code": null,
+    "name": null,
+    "te_1y_pct": 5.01,
+    "usable": false,
+    "candidate": {
+     "code": "sh515210",
+     "name": "钢铁ETF"
+    },
+    "note": "跟踪误差 5.01% ≥ 5%，按方案第 6 节不挂执行 ETF"
+   },
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "399998",
+   "name": "中证煤炭",
+   "group": "周期",
+   "cluster": "煤炭",
+   "tier": 0,
+   "publish_date": "2015-02-13",
+   "total_return": false,
+   "source_code": "399998",
+   "etf": {
+    "code": "sh515220",
+    "name": "煤炭ETF",
+    "te_1y_pct": 4.68,
+    "usable": true
+   },
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "930598",
+   "name": "稀土产业",
+   "group": "周期",
+   "cluster": "稀土",
+   "tier": 0,
+   "publish_date": "2015-03-02",
+   "total_return": false,
+   "source_code": "930598",
+   "etf": {
+    "code": "sh516780",
+    "name": "稀土ETF",
+    "te_1y_pct": 3.91,
+    "usable": true
+   },
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "930708",
+   "name": "中证有色",
+   "group": "周期",
+   "cluster": "有色金属",
+   "tier": 0,
+   "publish_date": "2015-07-13",
+   "total_return": false,
+   "source_code": "930708",
+   "etf": {
+    "code": null,
+    "name": null,
+    "te_1y_pct": 7.82,
+    "usable": false,
+    "candidate": {
+     "code": "sh512400",
+     "name": "有色金属ETF"
+    },
+    "note": "跟踪误差 7.82% ≥ 5%，按方案第 6 节不挂执行 ETF"
+   },
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "931238",
+   "name": "SSH黄金股票",
+   "group": "周期",
+   "cluster": "黄金股",
+   "tier": 0,
+   "publish_date": "2017-10-17",
+   "total_return": false,
+   "source_code": "931238",
+   "etf": {
+    "code": null,
+    "name": null,
+    "te_1y_pct": 31.6,
+    "usable": false,
+    "candidate": {
+     "code": "sh518880",
+     "name": "黄金ETF"
+    },
+    "note": "跟踪误差 31.6% ≥ 5%，按方案第 6 节不挂执行 ETF"
+   },
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "H30022",
+   "name": "800银行全收益",
+   "group": "金融地产",
+   "cluster": "银行",
+   "tier": 0,
+   "publish_date": "2012-12-21",
+   "total_return": true,
+   "source_code": "H20022",
+   "etf": {
+    "code": "sh512800",
+    "name": "银行ETF",
+    "te_1y_pct": 3.0,
+    "usable": true
+   },
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "931479",
+   "name": "证券保险",
+   "group": "金融地产",
+   "cluster": "券商",
+   "tier": 2,
+   "publish_date": "2020-05-06",
+   "total_return": false,
+   "source_code": "931479",
+   "etf": {
+    "code": null,
+    "name": null,
+    "te_1y_pct": 7.33,
+    "usable": false,
+    "candidate": {
+     "code": "sh512880",
+     "name": "证券ETF"
+    },
+    "note": "跟踪误差 7.33% ≥ 5%，按方案第 6 节不挂执行 ETF"
+   },
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "931412",
+   "name": "证券公司30",
+   "group": "金融地产",
+   "cluster": "券商",
+   "tier": 2,
+   "publish_date": "2020-02-20",
+   "total_return": false,
+   "source_code": "931412",
+   "etf": {
+    "code": "sh512880",
+    "name": "证券ETF",
+    "te_1y_pct": 2.49,
+    "usable": true
+   },
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "931775",
+   "name": "房地产",
+   "group": "金融地产",
+   "cluster": "房地产",
+   "tier": 0,
+   "publish_date": "2013-07-15",
+   "total_return": false,
+   "source_code": "931775",
+   "etf": {
+    "code": "sh512200",
+    "name": "房地产ETF",
+    "te_1y_pct": 3.13,
+    "usable": true
+   },
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "931066",
+   "name": "军工龙头",
+   "group": "军工/航天",
+   "cluster": "军工",
+   "tier": 2,
+   "publish_date": "2018-02-05",
+   "total_return": false,
+   "source_code": "931066",
+   "etf": {
+    "code": null,
+    "name": null,
+    "te_1y_pct": 10.37,
+    "usable": false,
+    "candidate": {
+     "code": "sh512660",
+     "name": "军工ETF"
+    },
+    "note": "跟踪误差 10.37% ≥ 5%，按方案第 6 节不挂执行 ETF"
+   },
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "931855",
+   "name": "通用航空",
+   "group": "军工/航天",
+   "cluster": "军工",
+   "tier": 2,
+   "publish_date": "2025-04-02",
+   "total_return": false,
+   "source_code": "931855",
+   "etf": {
+    "code": null,
+    "name": null,
+    "te_1y_pct": 12.05,
+    "usable": false,
+    "candidate": {
+     "code": "sh512660",
+     "name": "军工ETF"
+    },
+    "note": "跟踪误差 12.05% ≥ 5%，按方案第 6 节不挂执行 ETF"
+   },
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "931594",
+   "name": "卫星产业",
+   "group": "军工/航天",
+   "cluster": "卫星",
+   "tier": 0,
+   "publish_date": "2020-12-22",
+   "total_return": false,
+   "source_code": "931594",
+   "etf": null,
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "H30269",
+   "name": "红利低波全收益",
+   "group": "策略",
+   "cluster": "红利低波",
+   "tier": 0,
+   "publish_date": "2013-12-19",
+   "total_return": true,
+   "source_code": "H20269",
+   "etf": {
+    "code": "sh512890",
+    "name": "红利低波ETF",
+    "te_1y_pct": 2.32,
+    "usable": true
+   },
+   "status": "ok",
+   "source": "csindex.com.cn"
+  },
+  {
+   "code": "LC_BASKET",
+   "name": "液冷篮子",
+   "group": "科技/算力",
+   "cluster": "液冷",
+   "tier": 0,
+   "publish_date": null,
+   "total_return": false,
+   "source_code": null,
+   "etf": null,
+   "status": "planned"
+  }
+ ]
+}
