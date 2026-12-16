@@ -12,6 +12,7 @@
 | `data/ledger.json`、`data/history.json` | Claude 版台账与资金面存档（截至 2026-12-16） |
 | `pipeline/bundle.json` | 每日任务代码包：全部源码打成一个 JSON（`files` 字段：路径 → 内容），`version` 字段为版本号 |
 | `workbuddy/` | **WorkBuddy 版的发布目录**：服务壳 `app.py`（srv-1.2）+ 代码包原样还原的 `pipeline/` + 起点数据 `data/` |
+| `docs/WorkBuddy任务提示词.md` | **给 WorkBuddy 的完整执行说明**（部署 + 每日定时任务 + 升级），不依赖对话上下文 |
 | `docs/WorkBuddy部署.md` | WorkBuddy 部署、验收与每日运行说明 |
 | `docs/强度检验-2026-12-16.md` | 「弱势里的反弹强度能否提升准确度」的检验记录（结论：不改模型） |
 | `archive/` | 两边的每日存档与比对结果（格式见 `archive/README.md`） |
