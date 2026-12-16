@@ -14,6 +14,7 @@
 | `workbuddy/` | **WorkBuddy 版的发布目录**：服务壳 `app.py`（srv-1.2）+ 代码包原样还原的 `pipeline/` + 起点数据 `data/` |
 | `docs/WorkBuddy部署.md` | WorkBuddy 部署、验收与每日运行说明 |
 | `docs/强度检验-2026-12-16.md` | 「弱势里的反弹强度能否提升准确度」的检验记录（结论：不改模型） |
+| `archive/` | 两边的每日存档与比对结果（格式见 `archive/README.md`） |
 | `manifest.json`、`verify.sh` | 文件清单与 sha256 校验 |
 
 ## 两个版本
