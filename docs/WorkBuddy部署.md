@@ -1,4 +1,4 @@
-# WorkBuddy 部署说明 · 代码包 2026-12-16a（srv-1.2）
+# WorkBuddy 部署说明 · 代码包 2026-12-17a（srv-1.2）
 
 > 目标：WorkBuddy 上的 A股决策台改成与 Claude 版**同一套代码、同一口径**，同一天的结论逐行一致。
 > 发布目录：本仓库的 `workbuddy/`。不要改 `workbuddy/pipeline/` 里的任何代码。
@@ -7,7 +7,7 @@
 
 | 站点 | 地址 | 处理 |
 |---|---|---|
-| A股决策台（1 号） | `https://a-share-decision-desk.app.workbuddy.host/?sharecode=<sharecode>` | 现在是 srv-1.1 + 代码包 2026-11-02d，重新发布 `workbuddy/` 即可升级 |
+| A股决策台（1 号） | `https://a-share-decision-desk.app.workbuddy.host/?sharecode=<sharecode>` | 重新发布 `workbuddy/` 即可升级；**以后每次 main 上的代码包版本变化（`workbuddy/pipeline/VERSION`），都要重新发布一次** |
 | ~~指数策略看板~~ | （已停用） | **2026-12-16 作废**：停用该应用，不再维护，不迁移 |
 
 ## 2. 目录
@@ -17,7 +17,7 @@ workbuddy/
 ├── app.py              # 服务壳 srv-1.2：调度 + 快照 + 页面，不做任何计算
 ├── requirements.txt    # numpy
 ├── tools/curl_shim.py  # 没有 curl 时自动启用
-├── pipeline/           # 代码包 2026-12-16a 原样还原（= ../pipeline/bundle.json）
+├── pipeline/           # 代码包 2026-12-17a 原样还原（= ../pipeline/bundle.json）
 └── data/               # 起点：Claude 版 2026-12-16 的台账与资金面存档；version.json 带 override，首次启动采用它
 ```
 
@@ -45,7 +45,7 @@ workbuddy/
 
 | # | 检查 | 预期 |
 |---|---|---|
-| ① | `/api/version` | `codeVersion=2026-12-16a`，`server=srv-1.2`，`edition=Workbuddy 版` |
+| ① | `/api/version` | `codeVersion=2026-12-17a`，`server=srv-1.2`，`edition=Workbuddy 版` |
 | ② | 首次重建 | `status=ready`，`dataDate` = 最近交易日 |
 | ③ | 台账条数不减（`/api/snapshots/{dataDate}`） | idx ≥ 114，theme ≥ 40，manual ≥ 2，stance ≥ 36，history ≥ 19 |
 | ④ | 与 Claude 版一致 | summary 除「代码版本」一行外，与 Claude 版同一天的结论逐行相同 |

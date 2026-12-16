@@ -4,10 +4,10 @@
     "title": "A 股决策台 · Claude 版",
     "url": "https://claude.ai/artifact/YVGY8vdfRns8mdMkgcAZmY",
     "slug": "fefdb2ed-820f-469e-a171-0dea21b1454f",
-    "version": "1797423403-fb55",
+    "version": "1797427503-30a1",
     "note": "导出后只替换了署名，其余与 artifact 一致"
   },
-  "code_version": "2026-12-16a",
+  "code_version": "2026-12-17a",
   "data_date": "2026-12-16",
   "files": [
     {
@@ -22,13 +22,13 @@
     },
     {
       "path": "index.html",
-      "size": 787144,
-      "sha256": "7e21e07f35dd97a4f4d3ac111efcf813bbc73b432c19cec53a40c101cf8a7b96"
+      "size": 795536,
+      "sha256": "071127576c6ebce75ff8c211d20955b105a2d90a1e72f01e6b59c4520f5d6e94"
     },
     {
       "path": "pipeline/bundle.json",
-      "size": 547293,
-      "sha256": "adb0dc6212deb76b416b7816ff9f79c0cd1bc35ff12de7c284834a6352804dc0"
+      "size": 561593,
+      "sha256": "72c635d831418fba659ba000c61180329dad01661d261ff1f30de4889baadf4b"
     },
     {
       "path": "workbuddy/app.py",
@@ -52,13 +52,13 @@
     },
     {
       "path": "workbuddy/pipeline/README.md",
-      "size": 9041,
-      "sha256": "f07ba818d26d59f6145bcfb28175a0cdebad6fe9b2edb2cf42321635651a3a6e"
+      "size": 9657,
+      "sha256": "6503244cb35aa350d2c1cc4870f534eea14a317da96929577df0dab838587db8"
     },
     {
       "path": "workbuddy/pipeline/VERSION",
       "size": 12,
-      "sha256": "f204daef8985aef81e81f8392e085fcc9aaffaa48be595bd28beb72ef342648b"
+      "sha256": "b3865971a8afa64668cabfc072e0ea88106989f78071dde5b4624e178f5ca5e7"
     },
     {
       "path": "workbuddy/pipeline/datasource.py",
@@ -122,13 +122,23 @@
     },
     {
       "path": "workbuddy/pipeline/pipeline.py",
-      "size": 40023,
-      "sha256": "31f24cf5d1bef99b3713d54ba9c52855a92b27324893eacdce0eb03b10591703"
+      "size": 40413,
+      "sha256": "6bfcac75254c5b56e9ce397775f238ba75917e692a76756ad78bf2abfc4c29f6"
+    },
+    {
+      "path": "workbuddy/pipeline/review.py",
+      "size": 4077,
+      "sha256": "3ae2f1430100f829749bac10460775c6b0733a2c721265c2b5ae698e3ce72237"
     },
     {
       "path": "workbuddy/pipeline/stance.py",
       "size": 10691,
       "sha256": "1b5151f020ab82dcf165f350f92e63f14968124107764d60ce5f13a134ef6772"
+    },
+    {
+      "path": "workbuddy/pipeline/tests/test_review.py",
+      "size": 3395,
+      "sha256": "c4cb9f225d46762c2fd09937c9048a06fbb16a4e258d369d131e79bea65836c7"
     },
     {
       "path": "workbuddy/pipeline/theme_list.json",
@@ -147,8 +157,8 @@
     },
     {
       "path": "workbuddy/pipeline/web/app.js",
-      "size": 57880,
-      "sha256": "af75ed4412c3d50b74ac4def7952eb1651cc2c593bcabe32c20c341cb5aa69ed"
+      "size": 57989,
+      "sha256": "92a4b6bc3c59b1a6c293d41f8929618158b15c9706df52db1663134271d43d2b"
     },
     {
       "path": "workbuddy/pipeline/web/decision.js",
@@ -171,9 +181,14 @@
       "sha256": "ce2cd904e2d07e885803ee88c6fa4971df0691723f2c3bf31a1ba0d22d6c36a7"
     },
     {
+      "path": "workbuddy/pipeline/web/scorecard.js",
+      "size": 4656,
+      "sha256": "5c70e65721b1f52e415d6348d222037ea414934da187fa44e87d0fdfc0c271be"
+    },
+    {
       "path": "workbuddy/pipeline/web/template.html",
-      "size": 69934,
-      "sha256": "32b9603e9c61d8d029298348ae81cf180b0425e4809a65ed3bb6a697aeaec86c"
+      "size": 70605,
+      "sha256": "5ebd6423b3073ed37a3825a42af6cd9b1f19df1ddf94ba8b213d385a2df84704"
     },
     {
       "path": "workbuddy/pipeline/web/valuation.js",

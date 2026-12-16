@@ -479,11 +479,11 @@
   let spyRaf = 0; window.addEventListener('scroll', () => { if (!spyRaf) spyRaf = requestAnimationFrame(() => { spyRaf = 0; spy(); }); }, { passive: true });
   function show(view) {
     cur = view;
-    ['decision', 'review', 'forecast'].forEach(v => {
+    ['decision', 'review', 'forecast', 'scorecard'].forEach(v => {
       $('#view-' + v).hidden = v !== view;
       $('#tab-' + v).setAttribute('aria-selected', v === view);
     });
-    const pt = $('#pgtitle'); if (pt) pt.textContent = { decision: '今日决策', review: '每日复盘', forecast: '未来预测' }[view];
+    const pt = $('#pgtitle'); if (pt) pt.textContent = { decision: '今日决策', review: '每日复盘', forecast: '未来预测', scorecard: '阶段复盘' }[view];
     (window.HK_DRAW[view] || []).forEach(f => f());
     setTop(); buildNav(view);
     lastW = window.innerWidth;
@@ -502,6 +502,7 @@
   window.renderDecision2();
   renderReview();
   if (window.renderForecast) window.renderForecast();
+  if (window.renderScorecard) window.renderScorecard();
   // 次要模块折叠：标题行显示该模块的结论（判断块的标签 + 一句话），点开看完整内容
   const FOLD = { decision: [], review: ['多周期', '信号矩阵', '相对强弱', '宽度', '资金', '科技概念', '外围'],
     forecast: ['估值检验', '可信度', '结构回测', '台账'] };
@@ -529,5 +530,5 @@
   }));
   document.addEventListener('toggle', e => { if (e.target.open && e.target.matches && e.target.matches('details.fx')) (window.HK_DRAW[cur] || []).forEach(f => f()); }, true);
   const h = location.hash.slice(1);
-  show(['review', 'forecast'].includes(h) ? h : 'decision');
+  show(['review', 'forecast', 'scorecard'].includes(h) ? h : 'decision');
 })();

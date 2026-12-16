@@ -769,6 +769,8 @@ table.btab tbody tr.bgrp:not(:first-child) td { border-top: 10px solid var(--sur
 .bg-in b { display: inline-flex; align-items: center; font-size: 13.5px; } .bg-in small { color: var(--muted); font-size: 12px; }
 .bg-in .chip { margin-left: auto; }
 table.btab td.note { min-width: 150px; }
+/* 2026-12-17a：窄屏四个标签放得下——隐藏图标、缩小字号 */
+@media (max-width: 760px) { .tabs button { font-size: 13.5px; gap: 0; padding: 7px 2px; } .tabs button svg { display: none; } }
 </style>
 
 <header class="top"><div class="top-in">
@@ -779,6 +781,7 @@ table.btab td.note { min-width: 150px; }
     <button role="tab" id="tab-decision" aria-selected="true" data-view="decision" title="今日决策"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg><span>今日决策</span></button>
     <button role="tab" id="tab-review" aria-selected="false" data-view="review" title="每日复盘"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14.5h3M8 17.5h6"/></svg><span>每日复盘</span></button>
     <button role="tab" id="tab-forecast" aria-selected="false" data-view="forecast" title="未来预测"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 19.5h17"/><path d="M4.5 16l4.5-5 3.5 3 6.5-7.5"/><path d="M15 6.5h4v4"/></svg><span>未来预测</span></button>
+    <button role="tab" id="tab-scorecard" aria-selected="false" data-view="scorecard" title="阶段复盘"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20.5h16"/><rect x="5.5" y="12" width="3" height="6.5" rx="1"/><rect x="10.5" y="8" width="3" height="10.5" rx="1"/><rect x="15.5" y="4.5" width="3" height="14" rx="1"/></svg><span>阶段复盘</span></button>
   </nav>
   <nav class="sidenav" aria-label="本页章节"><div class="sidenav-in" id="sidenav"></div></nav>
 </div></header>
@@ -789,6 +792,7 @@ table.btab td.note { min-width: 150px; }
   <div class="wrap view" id="view-decision"></div>
   <div class="wrap view" id="view-review" hidden></div>
   <div class="wrap view" id="view-forecast" hidden></div>
+  <div class="wrap view" id="view-scorecard" hidden></div>
 </main>
 
 <script>/*SNAP*/</script>
@@ -800,4 +804,5 @@ table.btab td.note { min-width: 150px; }
 <script>/*DECISION*/</script>
 <script>/*REVIEW2*/</script>
 <script>/*VALUATION*/</script>
+<script>/*SCORECARD*/</script>
 <script>/*APP*/</script>

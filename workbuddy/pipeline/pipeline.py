@@ -441,7 +441,7 @@ def build_page(snap, FC, T):
     eng = js('engine.js').replace("if (typeof module !== 'undefined') module.exports = { Engine, fmt };", '')
     out = (t.replace('/*FC*/', 'const FC = ' + dump(FC) + ';').replace('/*TECH*/', 'const TECH = ' + dump(T) + ';').replace('/*FORECAST*/', js('forecast.js')).replace('/*VIZ*/', js('viz.js'))
             .replace('/*DECISION*/', js('decision.js')).replace('/*REVIEW2*/', js('review2.js')).replace('/*SNAP*/', 'const SNAP = ' + dump(snap) + ';')
-            .replace('/*ENGINE*/', eng).replace('/*VALUATION*/', js('valuation.js')).replace('/*APP*/', js('app.js')))
+            .replace('/*ENGINE*/', eng).replace('/*VALUATION*/', js('valuation.js')).replace('/*SCORECARD*/', js('scorecard.js')).replace('/*APP*/', js('app.js')))
     open(os.path.join(OUT, 'hk-dashboard.html'), 'w').write(out)
     return len(out)
 
@@ -503,6 +503,9 @@ def main():
         snap['dq']['sources'].append(dict(source='每日任务自检 · 指标口径核对', used_for='本地计算 vs 参照值：' + ('全部一致' if not bad else '；'.join(bad[:4])), status='ok' if not bad else '注意'))
     L = ledger_update(FC, cal, S, os.path.join(WORK, 'ledger_prev.json'), T)
     FC['ledger'] = ledger_for_page(L); FC['run_log'] = LOG[-12:]
+    import review                                   # 2026-12-17a 阶段复盘：只读台账与日线，不影响任何预测
+    closes = {'000001': [(r[0], r[2]) for r in raw['sh']], '000688': [(r[0], r[2]) for r in raw['kc']]}
+    FC['scorecard'] = review.build(L, snap['date'], closes)
     FC['history'] = history_update(snap, os.path.join(WORK, 'history_prev.json'))
     n = build_page(snap, FC, T)
     st = [e for e in L['idx'] if e['status'] == '已结算']
@@ -529,6 +532,7 @@ def main():
     rv = [e for e in stl if e['status'] == '已结算']
     live = [e for e in rv if e.get('src') != '按新规则回算']
     if live: summ.append(f"立场复盘（只计当日生成的 {len(live)} 次）：对 {sum(e['verdict'] == '对' for e in live)} · 错 {sum(e['verdict'] == '错' for e in live)} · 中性 {sum(e['verdict'] == '中性' for e in live)}；回算 {len(rv) - len(live)} 次不计入")
+    summ.append(review.summary_line(FC['scorecard']))
     if rv: summ.insert(2, f"昨日立场复盘：{rv[-1]['date'][5:]}「{rv[-1]['title']}」→ {rv[-1]['verdict']}（{rv[-1]['why']}）" + ('，该条为回算' if rv[-1].get('src') == '按新规则回算' else ''))
     summ.append(f"代码版本：{FC.get('code_ver') or '未标注'}（{EDITION}）")
     summ.append(f"资金口径：新浪板块资金（流入 − 流出）；主题指数与 PE：中证指数官网；资金面存档 {FC['history']['days']} 天")
