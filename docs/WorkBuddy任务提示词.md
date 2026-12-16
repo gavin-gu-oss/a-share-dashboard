@@ -11,16 +11,16 @@
 ## 凭据（只存平台密钥 / 环境变量，绝不写进仓库、文件、日志、记忆或回复）
 - `GITHUB_TOKEN`：仓库主人在本对话单独给你；只授权本仓库、Contents 可读写，用于推送存档。
 - `REBUILD_TOKEN`：你自己生成的随机字符串（已生成过就沿用）。
-- 1 号站的 sharecode：**由你在平台上新生成**，旧口令作废。生成后只告诉仓库主人，不写进任何地方。
+- 站点 sharecode：**由你在平台上新生成**，旧口令作废。新值单独发一条消息告诉仓库主人，不要和执行报告写在同一条里，也不写进任何文件。
 - 旧站数据**不备份**（新部署以仓库里 Claude 版 2026-12-16 的台账为起点）。
 
 ## 一、部署（一次性）
 1. 「指数策略看板」已作废并下线（若仍在运行，停掉即可）。
 2. `git clone` 本仓库，发布目录是 `workbuddy/`。
-3. 在平台上给 A股决策台（应用 a-share-decision-desk）生成新的 sharecode。
-4. 把 `workbuddy/` 发布到 a-share-decision-desk 原应用：
+3. 在平台上为站点生成新的 sharecode（不得与任何用过的口令相同）。
+4. 把 `workbuddy/` 发布到手机版 WorkBuddy 云端运行环境的站点（2026-12-16 起地址为该运行环境的固定域名，旧的 a-share-decision-desk 应用停用）：
    - language=`python`；installCmd=`pip install -r requirements.txt`
-   - startCmd=`HK_READY_AT=18:30 REBUILD_TOKEN=<REBUILD_TOKEN> KEEPALIVE_URL='https://a-share-decision-desk.app.workbuddy.host/api/health?sharecode=<新sharecode>' python3 app.py`
+   - startCmd=`HK_READY_AT=18:30 REBUILD_TOKEN=<REBUILD_TOKEN> KEEPALIVE_URL='<站点地址>/api/health?sharecode=<sharecode>' python3 app.py`
 5. 首次重建：`POST {URL}/api/rebuild?force=1&sharecode=<新sharecode>`，请求头 `X-Token: <REBUILD_TOKEN>`；每 60 秒查 `/api/version`，直到不是 building（约 4 分钟，最多等 15 分钟）。
 6. 验收（逐项写实测值）：
    - ① `/api/version`：`codeVersion=2026-12-17a`、`server=srv-1.2`、`edition=Workbuddy 版`

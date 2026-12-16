@@ -7,7 +7,7 @@
 
 | 站点 | 地址 | 处理 |
 |---|---|---|
-| A股决策台（1 号） | `https://a-share-decision-desk.app.workbuddy.host/?sharecode=<sharecode>` | 重新发布 `workbuddy/` 即可升级；**以后每次 main 上的代码包版本变化（`workbuddy/pipeline/VERSION`），都要重新发布一次** |
+| A股决策台（Workbuddy 版） | 手机版 WorkBuddy 云端运行环境的站点（链接带 sharecode，不公开）；旧应用 a-share-decision-desk 于 2026-12-16 停用 | 发布 `workbuddy/`；**以后每次 main 上的代码包版本变化（`workbuddy/pipeline/VERSION`），都要重新发布一次** |
 | ~~指数策略看板~~ | （已停用） | **2026-12-16 作废**：停用该应用，不再维护，不迁移 |
 
 ## 2. 目录
@@ -33,7 +33,7 @@ workbuddy/
 | language | `python` |
 | 目录 | `workbuddy/` |
 | installCmd | `pip install -r requirements.txt` |
-| startCmd | `HK_READY_AT=18:30 REBUILD_TOKEN=<token> KEEPALIVE_URL='https://a-share-decision-desk.app.workbuddy.host/api/health?sharecode=<sharecode>' python3 app.py` |
+| startCmd | `HK_READY_AT=18:30 REBUILD_TOKEN=<token> KEEPALIVE_URL='<站点地址>/api/health?sharecode=<sharecode>' python3 app.py` |
 | GitHub 持久化（可选） | `STATE_GH_TOKEN` + `STATE_GH_REPO`，路径默认 `workbuddy-state/a-share-desk` |
 
    以 Claude 版 2026-12-16 的台账为新起点（旧台账已在第 2 步备份），之后各自累积。
