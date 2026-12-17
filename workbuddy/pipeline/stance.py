@@ -7,6 +7,8 @@
   4 缩量反弹  同上但量 < 5 日均量
   5 回落      任一指数跌幅 ≥ 0.5 倍 ATR 且收在全天下半部
   6 横盘      以上都不满足
+右侧三层（2026-12-17b，择时模式的指数）：三选二触发先上半仓 → 质量分 ≥ 2/4 加满 → 连续 2 日收盘跌破 MA20 全部离场。
+  当天发生的仓位变化优先作为标题：离场（防守）> 失效位 / 阶段降级 > 触发半仓 / 加满（进攻）> 确认推进但仓位不变。
 执行模式（2026-12-09a）：择时回测明显跑输恒定仓位的指数为「固定持有」（modes[code] == 'hold'），
   它的失效位、阶段降级、确认推进、抛售高潮不再触发 1 / 2 / 2b 条（不分批、不减仓），只在副标题里如实描述；
   3–6 条按涨跌描述行情，两个指数都参与。
@@ -24,7 +26,7 @@ def pct(x): return f'{x * 100:+.2f}%'
 
 def need_ma10(c, t): return float(c[t - 8:t + 1].sum() / 9)
 
-def facts_at(I, st, kk, lowref, t, inv_prev=None, inv_now=None):
+def facts_at(I, st, kk, lowref, t, inv_prev=None, inv_now=None, rs=None):
     """单个指数在第 t 天的当日事实；inv_prev = 昨天公布的失效位（没有则按昨天的 60 日低点回算，仅限止跌待确认 / 右侧确认）"""
     c, v = I['c'], I['v']
     s, sp = int(st[t]), int(st[t - 1])
@@ -36,7 +38,9 @@ def facts_at(I, st, kk, lowref, t, inv_prev=None, inv_now=None):
                 vr=round(float(v[t] / I['vma5'][t - 1]), 3), cpos=round(float(I['cpos'][t]), 3),
                 s=s, sp=sp, k=int(kk[t]), kp=int(kk[t - 1]), inv_prev=None if inv_prev is None else round(inv_prev, 2),
                 inv=None if inv_now is None else round(inv_now, 2), broke=bool(inv_prev is not None and c[t] < inv_prev),
-                ma10=round(nm, 2), ma10gap=round(nm / float(c[t]) - 1, 4))
+                ma10=round(nm, 2), ma10gap=round(nm / float(c[t]) - 1, 4),
+                pos=None if rs is None else float(rs['pos'][t]), pos_prev=None if rs is None else float(rs['pos'][t - 1]),
+                q=None if rs is None else int(rs['q'][t]), below=None if rs is None else int(rs['below'][t]), ma20=round(float(I['ma20'][t]), 2))
 
 def decide(F, modes=None):
     """F: {code: facts}，modes: {code: 'timing' | 'hold'}；返回立场 dict(kind, tone, title, sub, posture)"""
@@ -45,6 +49,10 @@ def decide(F, modes=None):
     nm = lambda c: NAMES[c]
     ks = [F[c]['k'] for c in codes]
     conf = f'均 {ks[0]}/3' if len(set(ks)) == 1 else '、'.join(f'{nm(c)} {F[c]["k"]}/3' for c in codes)
+    # 0 右侧离场：连续 2 日收盘跌破 MA20（只看择时模式的指数）
+    ex = [c for c in tcodes if F[c].get('pos_prev') and F[c].get('pos') == 0]
+    if ex:
+        c = ex[0]; return dict(kind='break', tone='crit', title=f'{nm(c)}连续 2 日收破 MA20 {F[c]["ma20"]:,.0f}：右侧仓位全部离场')
     # 1 破位 / 转弱
     br = [c for c in tcodes if F[c]['broke']]
     dg = [c for c in tcodes if F[c]['s'] in (0, 1) and F[c]['sp'] not in (0, 1)]
@@ -53,18 +61,25 @@ def decide(F, modes=None):
         if br:
             c = br[0]; f = F[c]
             tail = f'，退回{STAGES[f["s"]]}' if f['s'] != f['sp'] else ''
-            title = f'{nm(c)}跌破失效位 {f["inv_prev"]:,.0f}{tail}：取消未执行批次，只留核心仓'
+            title = f'{nm(c)}跌破失效位 {f["inv_prev"]:,.0f}{tail}：右侧仓位离场，等下一次触发'
         elif dg:
             c = dg[0]; title = f'{nm(c)}退回{STAGES[F[c]["s"]]}：暂停新增'
         else:
             c = sl[0]; title = f'{nm(c)}急跌 {pct(F[c]["chg"])}，收在低位：暂停新增'
         return dict(kind='break', tone='crit', title=title)
-    # 2 确认推进
+    # 2 右侧触发 / 加满，或确认推进
+    en = [c for c in tcodes if F[c].get('pos') is not None and F[c]['pos'] > (F[c].get('pos_prev') or 0)]
+    if en:
+        c = en[0]; f = F[c]
+        if not f['pos_prev']: title = f'{nm(c)}右侧触发（确认 {f["k"]}/3）：先上{"满仓" if f["pos"] == 1 else "半仓"}，质量分 {f["q"]}/4'
+        else: title = f'{nm(c)}质量分达到 {f["q"]}/4：右侧加满'
+        return dict(kind='confirm', tone='ok', title=title)
     up = [c for c in tcodes if F[c]['k'] > F[c]['kp'] or (F[c]['s'] in (3, 4) and F[c]['sp'] not in (3, 4))]
     if up:
         c = up[0]; f = F[c]
-        if f['s'] == 4 and f['sp'] != 4: title = f'{nm(c)}进入上升：执行第 3 批'
-        else: title = f'{nm(c)}确认 +1（{f["k"]}/3）：执行第 {min(2, max(1, f["k"]))} 批'
+        hold_txt = {0.0: '仍空仓，等进入右侧确认', 0.5: '保持半仓', 1.0: '保持满仓'}.get(f.get('pos'), '')
+        if f['s'] == 4 and f['sp'] != 4: title = f'{nm(c)}进入上升' + (f'：{hold_txt}' if hold_txt else '')
+        else: title = f'{nm(c)}确认 +1（{f["k"]}/3）' + (f'：{hold_txt}' if hold_txt else '')
         return dict(kind='confirm', tone='ok', title=title)
     cl = [c for c in tcodes if F[c]['s'] == 2 and F[c]['sp'] in (0, 1)]
     if cl:
@@ -128,6 +143,8 @@ def sub_line(F, days, modes=None):
         bits = [f'{NAMES[c]} {pct(f["chg"])}（{f["ratr"]:+.1f} 倍 ATR，量 {f["vr"]:.2f} 倍）', stg,
                 f'确认 {f["k"]}/3' + (f'（昨 {f["kp"]}/3）' if f['k'] != f['kp'] else '（不变）')]
         if (modes or {}).get(c) == 'hold': bits.append('固定持有，信号只作提示')
+        elif f.get('pos') is not None:
+            bits.append(f'右侧{ {0.0: "空仓", 0.5: "半仓", 1.0: "满仓"}.get(f["pos"], "")}（质量分 {f["q"]}/4）' + (f'，已连续 {f["below"]} 日收在 MA20 下方' if f.get('below') else ''))
         if f['broke']: bits.append(f'收盘跌破昨日失效位 {f["inv_prev"]:,.2f}')
         elif f.get('inv'): bits.append(f'离失效位 {f["inv"]:,.2f} {pct(f["inv"] / f["close"] - 1)}')
         out.append('，'.join(bits))

@@ -69,7 +69,7 @@ window.renderDecision2 = function () {
   const floorOf = x => {
     const t = x.tech;
     if (t && t.invalid && isHold(x)) return { v: t.invalid.v, k: '失效位', title: '近 60 日低点', act: '只作风险提示，不减仓（固定持有）', short: '仅提示' };
-    if (t && t.invalid) return { v: t.invalid.v, k: '失效位', title: '近 60 日低点', act: '只留核心仓，未执行批次取消', short: '只留核心仓' };
+    if (t && t.invalid) return { v: t.invalid.v, k: '失效位', title: '近 60 日低点', act: '反弹失败；右侧仓位应已按 MA20 离场', short: '反弹失败' };
     if (isHold(x)) return null;
     const kc = x === KC, act = kc ? '科创50 部分降为 0，权益全部放在宽基' : `目标仓位降到区间下沿 ${r0(P.lo)}%，暂停所有新增`, short = kc ? '科创50 降为 0' : `仓位降到 ${r0(P.lo)}%`;
     if (x.lo250 && x.lo250.v < x.close) return { v: x.lo250.v, k: '一年低点', title: `一年低点（${md(x.lo250.d)}）`, act, short };
@@ -154,6 +154,7 @@ window.renderDecision2 = function () {
       ${mtf}
       <div class="h4row"><h4 class="h4">右侧确认清单</h4><span class="sub">三项满足两项 = 右侧确认</span><span class="chip ${t.nconf >= 2 ? 'ok' : t.nconf === 1 ? 'warn' : 'neutral'}">${t.nconf} / 3</span></div>
       <ol class="cks">${cks}</ol>
+      ${rsBlock(x)}
       <div class="h4row"><h4 class="h4">价位梯</h4><span class="sub">竖轴按真实价格比例。压力 / 支撑：1 周内收盘触及的概率；确认价：明日所需收盘价，概率按逐日重算的均线 / MACD 计，MA10 一项计入放量条件</span></div>
       ${ladderOf(code, x)}
       <div class="lad-leg"><span><i class="b80"></i>1 周 80% 区间</span><span><i class="b50"></i>50% 区间</span><span><i class="dot up"></i>压力</span><span><i class="dot dn"></i>支撑</span><span><i class="dot trig"></i>确认价</span><span><i class="dot inv"></i>失效位</span></div>
@@ -161,6 +162,18 @@ window.renderDecision2 = function () {
       ${ev ? `<div class="evs"><span class="faint">量价事件</span>${ev}</div>` : ''}
       ${ztab}
     </section>`;
+  }
+
+  // 右侧三层（2026-12-17b）：质量分 + 当前仓位 + 离场线
+  function rsBlock(x) {
+    const t = x.tech, rs = t && t.rside; if (!rs) return '';
+    const hold = isHold(x);
+    const posChip = hold ? '<span class="chip neutral">固定持有 · 只作提示</span>' : `<span class="chip ${rs.pos >= 1 ? 'ok' : rs.pos > 0 ? 'warn' : 'neutral'}">右侧${rs.label}</span>`;
+    const its = rs.items.map((c, i) => `<li class="${c.ok ? 'on' : ''}"><span class="ckb" aria-hidden="true">${c.ok ? '✓' : i + 1}</span><div><b>${c.k}</b><small>${c.note}</small></div></li>`).join('');
+    const ex = `离场线 MA20 <b class="num">${fmt.pt(rs.ma20)}</b>（明日约 ${fmt.pt(rs.need_ma20)}）· ${rs.below ? `已连续 <b>${rs.below}</b> 日收在其下${rs.below >= 2 ? '，已触发离场' : '，再 1 日即离场'}` : '收盘在其上'}`;
+    return `<div class="h4row"><h4 class="h4">确认质量分</h4><span class="sub">满足 ≥ 2 项加满；不足 2 项只拿半仓</span>${posChip}<span class="chip ${rs.q >= 2 ? 'ok' : rs.q === 1 ? 'warn' : 'neutral'}">${rs.q} / 4</span></div>
+      <ol class="cks">${its}</ol>
+      <p class="note" style="margin:6px 0 12px">${ex}${hold ? '' : `；当前状态自 ${md(rs.since)} 起第 ${rs.days} 天`}</p>`;
   }
 
   // ---------- 3. 仓位与纪律 ----------
@@ -173,16 +186,16 @@ window.renderDecision2 = function () {
     if (bs.length && bs[0].hold) return grp + `<tr><td class="n"><span class="bt-n done">—</span></td><td class="bn"><b>固定持有</b></td><td class="n num">${(+bs[0].pct.toFixed(1))}%</td>
       <td class="note ink" colspan="3">${bs[0].cond}。阶段与确认清单照常显示，只作提示。</td></tr>`;
     return grp + bs.map((b, j) => `<tr>
-      <td class="n"><span class="bt-n ${b.done ? 'done' : ''}">${b.done ? '✓' : b.n}</span></td><td class="bn"><b>${b.name}</b></td><td class="n num">+${(+b.pct.toFixed(1))}%</td>
+      <td class="n"><span class="bt-n ${b.done ? 'done' : ''}">${b.done ? '✓' : b.exit ? '×' : b.n}</span></td><td class="bn"><b>${b.name}</b></td><td class="n num">${b.exit ? '清仓' : `+${(+b.pct.toFixed(1))}%`}</td>
       <td class="note ink">${b.cond}</td><td class="n num">${b.level == null ? '—' : fmt.pt(b.level)}${b.dist == null ? '' : `<br><small class="${sgn(b.dist)}">${fmt.pct(b.dist)}</small>`}</td>
       <td class="n">${b.done ? '<span class="chip ok">已满足</span>' : b.p == null ? '—' : `<span class="pbar"><i style="width:${r0(b.p * 100)}%"></i></span><span class="num">${pc(b.p)}</span>`}</td></tr>`).join('');
   };
   const disc = R.plan.filter(p => p.tag === '纪');
   const posPanel = `<section class="panel" id="pos" data-nav="仓位">
-    <div class="ph"><h2>仓位与分批</h2><span class="sub">估值底仓 + 阶段调整，再被风险分封顶</span><span class="right chip neutral">目标 ${r0(P.lo)}–${r0(P.hi)}%</span></div>
+    <div class="ph"><h2>仓位与右侧计划</h2><span class="sub">估值底仓 + 右侧仓位调整（满仓 +20、半仓 +10），再被风险分封顶</span><span class="right chip neutral">目标 ${r0(P.lo)}–${r0(P.hi)}%</span></div>
     <div class="eq">
       <span><small>估值底仓</small><b class="num">${P.base}%</b><small>待接入估值，取中性</small></span><i>+</i>
-      <span><small>阶段调整</small><b class="num ${sgn(P.tactical)}">${P.tactical > 0 ? '+' : ''}${(+P.tactical.toFixed(1))}</b><small>${P.holdSH ? '上证固定' : sSH.state} / ${P.holdKC ? '科创固定' : sKC.state}</small></span><i>=</i>
+      <span><small>阶段调整</small><b class="num ${sgn(P.tactical)}">${P.tactical > 0 ? '+' : ''}${(+P.tactical.toFixed(1))}</b><small>${P.holdSH ? '上证固定' : (SH.tech && SH.tech.rside ? '上证右侧' + SH.tech.rside.label : sSH.state)} / ${P.holdKC ? '科创固定' : (KC.tech && KC.tech.rside ? '科创右侧' + KC.tech.rside.label : sKC.state)}</small></span><i>=</i>
       <span class="hl"><small>目标中值</small><b class="num">${r0(P.center)}%</b><small>区间 ±5</small></span>
       <span class="cap"><small>风险分 ${r0(R.risk)} 对应上限</small><b class="num">${P.cap}%</b><small>超过即封顶</small></span>
     </div>
@@ -198,11 +211,11 @@ window.renderDecision2 = function () {
       <label for="in-cur2">当前权益仓位（%）<input id="in-cur2" inputmode="decimal"></label>
     </div>
     <div class="gap" id="gap2"></div>
-    ${T ? `<div class="h4row" style="margin-top:18px"><h4 class="h4">分批计划</h4><span class="sub">择时模式：满足 1 项确认执行第 1 批，2 项第 2 批，进入上升第 3 批；加仓按占总资金计。择时回测夏普比率比恒定仓位低 0.1 以上的指数改为固定持有</span></div>
+    ${T ? `<div class="h4row" style="margin-top:18px"><h4 class="h4">右侧计划</h4><span class="sub">择时模式（右侧三层）：三选二进入右侧确认先上半仓，质量分 ≥ 2/4 加满，连续 2 日收盘跌破 MA20 全部离场；加仓按占总资金计。右侧回测夏普比率比同均值恒定仓位低 0.1 以上的指数改为固定持有</span></div>
     <div class="scroll-x"><table class="btab"><thead><tr><th class="n">批</th><th></th><th class="n">加仓</th><th>条件</th><th class="n">最近触发价</th><th class="n">1 周内达成</th></tr></thead>
       <tbody>${batchRows(SH, P.shW)}${batchRows(KC, P.kcW)}</tbody></table></div>` : ''}
   </section>`;
-  const discPanel = disc.length ? `<section class="panel" data-nav="纪律"><div class="ph"><h2>执行纪律</h2><span class="sub">与分批计划同时生效，优先级更高</span></div>
+  const discPanel = disc.length ? `<section class="panel" data-nav="纪律"><div class="ph"><h2>执行纪律</h2><span class="sub">与右侧计划同时生效，优先级更高</span></div>
     <ul class="disc">${disc.map(p => `<li><b>${p.cond}</b><span>→ ${p.act}</span><small>${p.why}</small></li>`).join('')}</ul></section>` : '';
 
   // ---------- 4. 风险 ----------
@@ -238,7 +251,7 @@ window.renderDecision2 = function () {
   // ---------- 6. 操作结论 ----------
   const upCell = x => { const tr = x.tech ? triggers(x).filter(o => !o.ok) : [];
     return tr.length ? tr.map(o => `<div class="cx-l up"><span class="cx-t">加仓</span><span>收盘 ≥ <b class="num">${fmt.pt(o.v)}</b><small>${o.k}${o.i === 0 ? '，量不低于 5 日均量' : ''} · 距 ${fmt.pct(o.v / x.close - 1)}${o.p != null ? ` · 1 周 ${pc(o.p)}` : ''}</small></span><em>→ ${o.act}</em></div>`).join('')
-      : `<div class="cx-l"><span class="cx-t">加仓</span><span>${isHold(x) ? '固定持有，不分批' : '确认项已满足，按批次执行'}</span></div>`; };
+      : `<div class="cx-l"><span class="cx-t">加仓</span><span>${isHold(x) ? '固定持有，不分批' : (x.tech && x.tech.rside ? `右侧${x.tech.rside.label}，质量分 ${x.tech.rside.q}/4` : '确认项已满足，按批次执行')}</span></div>`; };
   const dnCell = x => { const f = floorOf(x);
     return f ? `<div class="cx-l dn"><span class="cx-t">防守</span><span>收盘 &lt; <b class="num">${fmt.pt(f.v)}</b><small>${f.k}${f.k === '失效位' ? '' : '（失效位已跌破）'} · 距 ${fmt.pct(f.v / x.close - 1)}</small></span><em>→ ${f.act}</em></div>` : '<div class="cx-l"><span class="cx-t">防守</span><span>暂无防守线</span></div>'; };
   const stCell = x => `<span class="chip ${({ '上升': 'up', '右侧确认': 'up', '震荡': 'neutral', '止跌待确认': 'warn', '超跌': 'down', '下跌': 'down' })[x.tech ? x.tech.stage.k : ''] || 'neutral'}">${x.tech ? x.tech.stage.k : '—'}</span> <span class="mut">确认 ${x.tech ? x.tech.nconf : '—'}/3 · 收盘 <span class="num">${fmt.pt(x.close)}</span></span>`;
@@ -257,7 +270,7 @@ window.renderDecision2 = function () {
     ${calls}
     <div class="sect"><h3>两个指数</h3><span>阶段、确认清单与价位梯</span></div>
     <div class="cols" data-nav="两个指数">${idxCard('000001', SH, sSH)}${idxCard('000688', KC, sKC)}</div>
-    <div class="sect"><h3>仓位与风险</h3><span>目标仓位、分批计划与执行纪律</span></div>
+    <div class="sect"><h3>仓位与风险</h3><span>目标仓位、右侧计划与执行纪律</span></div>
     <div class="cols cols-pr">${posPanel}<div class="colstack">${riskPanel}${discPanel}</div></div>
     <div class="sect"><h3>估值</h3><span>中长期赔率，不改仓位</span></div>
     ${VAL.decisionPanel()}
@@ -279,7 +292,7 @@ window.renderDecision2 = function () {
     const money = p => '¥' + Math.round(cap * Math.abs(p) / 100).toLocaleString('zh-CN');
     let msg;
     if (cur > P.hi) msg = `高于区间上沿 ${r0(P.hi)}%，反弹日分批减约 <b>${money(cur - P.hi)}</b>，先减科创50。`;
-    else if (cur < P.lo) msg = `低于区间下沿 ${r0(P.lo)}%，按批次触发补到中值约 <b>${money(P.center - cur)}</b>。`;
+    else if (cur < P.lo) msg = `低于区间下沿 ${r0(P.lo)}%，按右侧计划补到中值约 <b>${money(P.center - cur)}</b>。`;
     else msg = `在目标区间内，维持不动。`;
     $('#gap2').innerHTML = `当前 <b>${cur}%</b>：${msg} <span class="faint">（输入只保存在本浏览器）</span>`;
   };

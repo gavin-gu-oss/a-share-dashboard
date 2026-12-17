@@ -340,11 +340,25 @@ def ledger_update(FC, cal, S, prev_path, T=None):
         if i + 1 >= len(cal): continue
         rv = SG.review(e, {c: float(S[c]['c'][i + 1]) for c in e['ref']})
         e.update(status='已结算', due=cal[i + 1], **rv)
+    # 右侧三层实盘跟踪（2026-12-17b 起）：每天记当日收盘的右侧仓位，第 t+1 天收盘成交，结算 t+1 → t+2 的收益（与回测同一口径）
+    L.setdefault('rside', [])
+    rk = {(e['date'], e['code']) for e in L['rside']}
+    for code in ('000001', '000688'):
+        rs = ((T or {}).get('idx', {}).get(code) or {}).get('rside')
+        if rs and (date, code) not in rk and date in ci:
+            L['rside'].append(dict(date=date, code=code, pos=rs['pos'], q=rs['q'], below=rs['below'], ma20=rs['ma20'], close0=round(float(S[code]['c'][ci[date]]), 2),
+                                   mode=((T or {}).get('rules', {}).get(code) or {}).get('mode', 'timing'), made=made, status='待结算'))
+    for e in L['rside']:
+        if e['status'] != '待结算' or e['date'] not in ci: continue
+        i = ci[e['date']]; c = S[e['code']]['c']
+        if i + 2 >= len(cal): continue
+        e.update(status='已结算', due=cal[i + 2], ret=round(float(e['pos'] * (c[i + 2] / c[i + 1] - 1)), 6))
     tk = {(e['date'], e['H']) for e in L['theme'] if e['status'] != '作废'}
     names = FC['themes']['names']
     for H in ('5', '20'):
         if (date, int(H)) in tk: continue
         sc = FC['themes3']['h'][H]['score']
+        if not any(x is not None for x in sc): continue   # 当天没有任何主题指数参与排名（中证尚未发布）：不入账，避免空池条目永远无法结算
         o = sorted(range(len(sc)), key=lambda k: -(sc[k] if sc[k] is not None else -1))[:5]
         codes = FC['themes']['codes']
         L['theme'].append(dict(date=date, H=int(H), top5=[names[k] for k in o], codes=[codes[k] for k in o], pool=[c for k, c in enumerate(codes) if sc[k] is not None],
@@ -518,7 +532,14 @@ def main():
             shp = f"最可能 {SHAPES[k]} {max(f['ps']):.0%}" if (b.get('shape_hit') or 0) - (b.get('shape_base') or 0) >= 0.02 else '形态判断回测无优势，不给'
             summ.append(f"{nm} {hn}：80% 区间 {e[0]:.0f}–{e[4]:.0f}，50% 区间 {e[1]:.0f}–{e[3]:.0f}，{shp}")
     md_ = T.get('rules', {})
-    if md_: summ.append('执行模式：' + '；'.join(f"{T['idx'][c]['name']} {'固定持有（择时回测跑输，信号只作提示）' if md_[c].get('mode') == 'hold' else '按阶段分批'}（夏普差 {md_[c]['sharpe_diff']:+.2f}）" for c in ('000001', '000688') if c in md_))
+    if md_: summ.append('执行模式：' + '；'.join(f"{T['idx'][c]['name']} {'固定持有（择时回测跑输，信号只作提示）' if md_[c].get('mode') == 'hold' else '按右侧三层择时'}（夏普差 {md_[c]['sharpe_diff']:+.2f}）" for c in ('000001', '000688') if c in md_))
+    rsl = []
+    for c in ('000001', '000688'):
+        rs = T['idx'][c].get('rside')
+        if not rs: continue
+        miss = '、'.join(i['k'] for i in rs['items'] if not i['ok'])
+        rsl.append(f"{T['idx'][c]['name']} {'固定持有（右侧仅提示）' if (md_ or {}).get(c, {}).get('mode') == 'hold' else '右侧' + rs['label']}，质量分 {rs['q']}/4" + (f"（缺 {miss}）" if miss else '') + f"，离场线 MA20 {rs['ma20']:.0f}" + (f"，已连续 {rs['below']} 日收在其下" if rs['below'] else ''))
+    if rsl: summ.append('右侧：' + '；'.join(rsl))
     summ.append('阶段：' + '；'.join(f"{T['idx'][c]['name']} {T['idx'][c]['stage']['k']}（确认 {T['idx'][c]['nconf']}/3" + (f"，失效位 {T['idx'][c]['invalid']['v']:.0f}" if T['idx'][c].get('invalid') else '') + '）' for c in ('000001', '000688')))
     for H, hn in (('5', '1 周'), ('20', '1 月')):
         sc = FC['themes3']['h'][H]['score']; nm = FC['themes']['names']

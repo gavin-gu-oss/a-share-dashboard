@@ -403,14 +403,18 @@ window.renderForecast = function () {
   function ruleTable() {
     if (!TK || !TK.rules) return '';
     const row = (nm, k, code) => { const r = TK.rules[code][k]; return `<td class="n num">${fmt.pct(r.cagr)}</td><td class="n num down">${fmt.pct(r.mdd)}</td><td class="n num">${r.sharpe == null ? '—' : r.sharpe.toFixed(2)}</td>`; };
-    const body = [['阶段 + 确认清单分批', 'rule'], ['同均值恒定仓位', 'const'], ['满仓持有', 'full']].map(([nm, k]) => `<tr><td>${nm}</td>${row(nm, k, '000001')}${row(nm, k, '000688')}</tr>`).join('');
+    const body = [['右侧三层（半仓 / 满仓 / MA20 离场）', 'rule'], ['同均值恒定仓位', 'const'], ['满仓持有', 'full']].map(([nm, k]) => `<tr><td>${nm}</td>${row(nm, k, '000001')}${row(nm, k, '000688')}</tr>`).join('');
     const vchip = v => v === 'better' ? '<span class="chip ok">显著跑赢恒定仓位</span>' : v === 'worse' ? '<span class="chip crit">显著跑输恒定仓位</span>' : '<span class="chip neutral">与恒定仓位差异不显著</span>';
     const f2 = x => (x >= 0 ? '+' : '') + x.toFixed(2);
-    const verdict = code => { const r = TK.rules[code]; return `${IDX[code].name} ${vchip(r.verdict)} ${r.mode === 'hold' ? '<span class="chip warn">当前：固定持有</span>' : '<span class="chip neutral">当前：按阶段分批</span>'}<span class="faint">（夏普差 ${f2(r.sharpe_diff)}，95% 区间 ${f2(r.ci[0])} ~ ${f2(r.ci[1])}；规则平均仓位 ${P(r.avg)}，${r.trades} 次调仓，起点 ${r.start}）</span>`; };
+    const verdict = code => { const r = TK.rules[code]; return `${IDX[code].name} ${vchip(r.verdict)} ${r.mode === 'hold' ? '<span class="chip warn">当前：固定持有</span>' : '<span class="chip neutral">当前：按右侧三层择时</span>'}<span class="faint">（夏普差 ${f2(r.sharpe_diff)}，95% 区间 ${f2(r.ci[0])} ~ ${f2(r.ci[1])}；规则平均仓位 ${P(r.avg)}，${r.trades} 次调仓，起点 ${r.start}）</span>`; };
     return `<div class="scroll-x"><table style="min-width:620px"><thead><tr><th rowspan="2">仓位方式</th><th class="n" colspan="3">上证指数</th><th class="n" colspan="3">科创50</th></tr><tr><th class="n">年化</th><th class="n">最大回撤</th><th class="n">夏普</th><th class="n">年化</th><th class="n">最大回撤</th><th class="n">夏普</th></tr></thead><tbody>${body}</tbody></table></div>
       <div class="note" style="display:grid;gap:4px;margin-top:8px;color:var(--ink)"><div>${verdict('000001')}</div><div>${verdict('000688')}</div></div>
+      ${(() => { const R = ((FC.ledger || {}).rside || []); if (!R.length) return '';
+        const one = code => { const a = R.filter(e => e.code === code), s = a.filter(e => e.status === '已结算'); const cum = s.reduce((m, e) => m * (1 + e.ret), 1) - 1;
+          return `${IDX[code].name}：自 ${a[0].date} 起记录 ${a.length} 天，已结算 ${s.length} 天，按规则仓位累计 ${fmt.pct(cum)}（${a[a.length - 1].mode === 'hold' ? '固定持有，只作对照' : '择时'}）`; };
+        return `<p class="note" style="color:var(--ink)"><b>实盘跟踪</b>：${one('000001')}；${one('000688')}。每天收盘记一次右侧仓位，次日收盘成交，按再下一日的涨跌结算，与回测同一口径。</p>`; })()}
       <p class="note">执行模式：夏普差 ≤ −0.10 的指数改为固定持有，阶段与确认清单只作提示（每天按最新回测重算）。2026-12-09 对上证另试过「只在下跌阶段降仓」「跌破 60 日低点止损、站回 MA20 再加回」「MA60 趋势过滤」，夏普差分别为 −0.06、−0.27、−0.12，都没有跑赢恒定仓位。</p>
-      <p class="note">第 t 天收盘出信号、第 t+1 天收盘成交（从 t+2 天起计收益），不计交易成本；仓位 = 30% 核心仓 + 70% × 已执行批次（40 / 30 / 30）。恒定仓位取规则的平均仓位，用来排除「多拿了仓位」的影响。夏普差的区间用 20 日分块自助法抽样 1,000 次得到，区间跨过 0 即差异不显著。</p>`;
+      <p class="note">第 t 天收盘出信号、第 t+1 天收盘成交（从 t+2 天起计收益），不计交易成本；仓位 = 右侧三层的当日仓位：三选二触发 50%，质量分 ≥ 2/4 加到 100%，连续 2 日收盘跌破 MA20 归零（2026-12-17b 起；此前回测的是「30% 核心仓 + 三批分批」）。恒定仓位取规则的平均仓位，用来排除「多拿了仓位」的影响。夏普差的区间用 20 日分块自助法抽样 1,000 次得到，区间跨过 0 即差异不显著。</p>`;
   }
   function stageTable() {
     if (!TK || !TK.stage_cond) return '';

@@ -128,7 +128,10 @@ const Engine = (SNAP) => {
   // 执行模式（2026-12-09a）：择时回测明显跑输恒定仓位的指数 = 固定持有，阶段不再调整它那一份仓位
   const modeOf = code => (TK && TK.rules && TK.rules[code] && TK.rules[code].mode) || 'timing';
   const holdSH = modeOf('000001') === 'hold', holdKC = modeOf('000688') === 'hold';
-  const tactical = shW * (holdSH ? 0 : TACT[sSH.state]) + kcW * (holdKC ? 0 : TACT[sKC.state]);
+  // 2026-12-17b：择时模式的指数按右侧三层的当日仓位调整（满仓 +20、半仓 +10、空仓按阶段且不为正）
+  const rsOf = x => x && x.tech && x.tech.rside;
+  const tactOf = (x, st) => { const rs = rsOf(x); if (!rs) return TACT[st]; return rs.pos >= 1 ? 20 : rs.pos > 0 ? 10 : Math.min(0, TACT[st]); };
+  const tactical = shW * (holdSH ? 0 : tactOf(SH, sSH.state)) + kcW * (holdKC ? 0 : tactOf(KC, sKC.state));
   const cap = risk >= 70 ? 40 : risk >= 55 ? 50 : risk >= 40 ? 65 : 80;
   const center = clamp(base + tactical, 10, cap);
   const position = { base, tactical, cap, center, lo: Math.max(5, center - 5), hi: Math.min(cap, center + 5), shW, kcW, kcBase, tilt, holdSH, holdKC };
@@ -136,7 +139,7 @@ const Engine = (SNAP) => {
   let stance = risk >= 70 ? (sSH.state === '超跌' ? { t: '防守，不追杀', tone: 'crit' } : { t: '优先控风险', tone: 'crit' })
     : risk >= 55 ? { t: '谨慎持有', tone: 'warn' } : sSH.state === '上升' ? { t: '顺势持有', tone: 'ok' } : { t: '均衡观望', tone: 'neutral' };
   const stg = [sSH.state, sKC.state];
-  if (stg.includes('右侧确认')) stance = risk >= 70 ? { t: '确认出现，小步跟进', tone: 'warn' } : { t: '分批跟进', tone: 'ok' };
+  if (stg.includes('右侧确认')) stance = risk >= 70 ? { t: '确认出现，小步跟进', tone: 'warn' } : { t: '右侧跟进', tone: 'ok' };
   else if (stg.includes('止跌待确认')) stance = { t: '止跌待确认，不抢跑', tone: 'warn' };
   // 新口径：阶段定底色、当天变化定标题（Python 结构层算好，规则见 stance.py）；风险分 ≥ 70 时加前缀
   if (TK && TK.stance && TK.stance.today) {
@@ -181,6 +184,25 @@ const Engine = (SNAP) => {
       }
       const trig = [{ v: need.ma10, p: tp.ma10, k: 'ma10' }, { v: need.macd, p: tp.macd, k: 'macd' }].filter(o => !t.confirm[o.k === 'ma10' ? 0 : 1].ok).sort((a, b) => a.v - b.v);
       const rb = TK.rules && TK.rules[x.code], passed = rb ? (rb.verdict || 'ns') : null;   // better / worse / ns（差异不显著）
+      const rs = t.rside;
+      if (rs) {   // 2026-12-17b 右侧三层：触发半仓 → 质量分 ≥ 2 加满 → 连续 2 日收破 MA20 离场
+        const miss = rs.items.filter(i => !i.ok).map(i => i.k);
+        [
+          { n: 1, name: '触发 · 半仓', share: 0.5, cond: `进入右侧确认（三选二，当前 ${k}/3）`, done: rs.pos > 0, lvl: rs.pos > 0 ? null : trig[0] },
+          { n: 2, name: '加满', share: 0.5, cond: `质量分 ≥ 2/4（当前 ${rs.q}/4${miss.length ? `，未满足：${miss.join('、')}` : ''}）`, done: rs.pos >= 1, lvl: null },
+          { n: 3, name: '离场', share: 0, exit: true, cond: `连续 2 日收盘跌破 MA20（今日 MA20 ${fmt.pt(rs.ma20)}${rs.below ? `，已连续 ${rs.below} 日收在其下` : ''}）`, done: false, lvl: { v: rs.need_ma20, p: tp.ma20 } },
+        ].forEach(b => batches.push({ ...b, idx: x, who: x.name, passed, level: b.lvl ? b.lvl.v : null, p: b.lvl ? b.lvl.p : null,
+          dist: b.lvl ? dist(b.lvl.v, x.close) : null, pct: center * w * b.share }));
+        if (rs.pos > 0) plan.push({ tag: '险', tone: rs.below ? 'crit' : 'warn', who: x.name, cond: `收盘低于 MA20（明日约 ${fmt.pt(rs.need_ma20)}）${rs.below ? `，已连续 ${rs.below} 日` : ''}`, dist: dist(rs.need_ma20, x.close), p: tp.ma20,
+          act: rs.below ? '再收在 MA20 下方即满 2 日：右侧仓位全部离场' : '第 1 日只观察；连续 2 日收在 MA20 下方才离场', why: '回测：科创50 按此离场，最大回撤从 −60% 降到约 −21%' });
+        if (rs.pos === 0) plan.push({ tag: '机', tone: 'ok', who: x.name, cond: `确认清单达到 2/3 进入右侧确认（当前 ${k}/3）`, dist: trig[0] ? dist(trig[0].v, x.close) : null, p: trig[0] ? trig[0].p : null,
+          act: `先上半仓（${x.name} 份额的 50%）`, why: '三选二只作触发，不等质量分；质量分决定加不加满' });
+        if (rs.pos === 0.5) plan.push({ tag: '机', tone: 'ok', who: x.name, cond: `质量分达到 2/4（当前 ${rs.q}/4，差：${miss.join('、') || '—'}）`, dist: null, p: null,
+          act: '加满', why: '质量分不足时只拿半仓，回测里能把回撤再压低 4–10 个百分点' });
+        if (t.invalid && rs.pos > 0) plan.push({ tag: '险', tone: 'warn', who: x.name, cond: `收盘跌破 ${fmt.pt(t.invalid.v)}`, dist: dist(t.invalid.v, x.close), p: tp.invalid,
+          act: '反弹失败的标志；按规则此前应已在 MA20 离场', why: t.invalid.why });
+        return;
+      }
       [
         { n: 1, name: '打底', share: 0.4, cond: `确认清单满足 1 项，且收盘守住 ${t.invalid ? fmt.pt(t.invalid.v) : '前低'}`, done: k >= 1 && OKST.includes(s.state), lvl: trig[0] },
         { n: 2, name: '确认', share: 0.3, cond: '满足 2 项，进入右侧确认', done: k >= 2 || ['右侧确认', '上升'].includes(s.state), lvl: trig[1] || trig[0] },

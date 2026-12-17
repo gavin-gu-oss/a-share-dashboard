@@ -129,6 +129,50 @@ def confirm_at(I, t):
             cc = True; retest = (R, float(l[R]))
     return a, b, cc, dict(low_i=Li, low=float(L), retest=retest)
 
+# ---------------- 右侧三层（2026-12-17b）：触发 → 质量分定仓位 → MA20 离场 ----------------
+RS_ITEMS = ['量能放大', '站上 MA20 且上拐', 'DIF 在零轴上方', 'BOLL 带宽扩张']
+def rside_series(I, st, start=80):
+    """触发：进入右侧确认（三选二 + 近 40 日有超卖 / 抛售高潮 / 底背离）先上半仓；
+    质量分 4 项（5 日均量 > 20 日均量、收盘站上 MA20 且 MA20 高于 5 日前、DIF > 0、布林带宽大于 5 日前）满足 ≥ 2 项加满；
+    连续 2 日收盘低于 MA20 全部离场。第 t 天收盘的状态，第 t+1 天收盘执行。"""
+    c = I['c']; N = len(c)
+    with np.errstate(invalid='ignore'):
+        m20up = np.r_[np.zeros(5, bool), I['ma20'][5:] > I['ma20'][:-5]]
+        bw = I['bu'] - I['bl']
+        items = np.zeros((N, 4), bool)
+        items[:, 0] = I['vma5'] > I['vma20']
+        items[:, 1] = (c > I['ma20']) & m20up
+        items[:, 2] = I['dif'] > 0
+        items[5:, 3] = bw[5:] > bw[:-5]
+        below_now = c < I['ma20']
+    q = items.sum(1)
+    below = np.zeros(N, int)
+    for t in range(1, N): below[t] = below[t - 1] + 1 if below_now[t] else 0
+    pos = np.zeros(N); inn = 0.0
+    for t in range(start, N):
+        if inn and below[t] >= 2: inn = 0.0
+        elif st[t] == 3 or inn:
+            if inn == 0 and st[t] == 3: inn = 0.5
+            if inn > 0 and q[t] >= 2: inn = 1.0
+        pos[t] = inn
+    return dict(items=items, q=q, below=below, pos=pos, m20up=m20up)
+
+def rside_now(I, rs, t, need, d):
+    """页面与立场用的当日右侧状态"""
+    c = I['c']; it = rs['items'][t]; bw = I['bu'] - I['bl']
+    notes = [f"5 日均量 {I['vma5'][t]:,.0f} 万手{'高于' if it[0] else '不高于'} 20 日均量 {I['vma20'][t]:,.0f} 万手",
+             f"收盘 {c[t]:,.2f} {'高于' if c[t] > I['ma20'][t] else '低于'} MA20 {I['ma20'][t]:,.2f}；MA20 较 5 日前 {(I['ma20'][t] / I['ma20'][t - 5] - 1) * 100:+.2f}%",
+             f"DIF {I['dif'][t]:+.2f}",
+             f"带宽 {bw[t] / I['ma20'][t] * 100:.1f}%，5 日前 {bw[t - 5] / I['ma20'][t - 5] * 100:.1f}%"]
+    pos, pp = float(rs['pos'][t]), float(rs['pos'][t - 1])
+    since = t
+    while since > 0 and rs['pos'][since - 1] == rs['pos'][t]: since -= 1
+    lab = {0.0: '空仓', 0.5: '半仓', 1.0: '满仓'}
+    return dict(pos=pos, pos_prev=pp, label=lab.get(pos, f'{pos:.0%}'), since=d[since], days=int(t - since + 1),
+                q=int(rs['q'][t]), items=[dict(k=RS_ITEMS[i], ok=bool(it[i]), note=notes[i]) for i in range(4)],
+                ma20=round(float(I['ma20'][t]), 2), need_ma20=round(float(need['ma20']), 2), below=int(rs['below'][t]),
+                exit_today=bool(pp > 0 and pos == 0), enter_today=bool(pp == 0 and pos > 0), add_today=bool(pp == 0.5 and pos == 1.0))
+
 def stage_series(I, E):
     c = I['c']; N = len(c); st = np.full(N, 5); kk = np.zeros(N, int); lowref = np.full(N, np.nan)
     rsi6 = I['rsi6']
@@ -244,19 +288,12 @@ def signal_stats(sets, H, sd_now):
 
 
 # ---------------- 规则回测 ----------------
-def rule_backtest(I, st, kk, start):
+def rule_backtest(I, st, kk, start, rs=None):
+    """2026-12-17b 起回测的是右侧三层规则（rside_series 的仓位：0 / 半仓 / 满仓），对比同均值恒定仓位"""
     c = I['c']; N = len(c); r = np.zeros(N); r[1:] = c[1:] / c[:-1] - 1
-    b = 0; pos = np.zeros(N); trades = 0
-    for t in range(start, N):
-        s, k = st[t], kk[t]
-        if s in (0, 1): nb = 0
-        else:
-            nb = b
-            if nb == 0 and k >= 1 and s in (2, 3, 4): nb = 1
-            if nb == 1 and (k >= 2 or s in (3, 4)): nb = 2
-            if nb == 2 and s == 4: nb = 3
-        trades += nb != b; b = nb
-        pos[t] = 0.3 + 0.7 * (0.4 * (b >= 1) + 0.3 * (b >= 2) + 0.3 * (b >= 3))
+    rs = rs or rside_series(I, st)
+    pos = np.zeros(N); pos[start:] = rs['pos'][start:]
+    trades = int((np.abs(np.diff(pos[start:])) > 0).sum())
     LAG = 2   # 第 t 天收盘出信号，第 t+1 天收盘成交，从 t+2 天的涨跌开始计入
     def series(p): return p[start:N - LAG] * r[start + LAG:N]
     def stat(p):
@@ -399,11 +436,12 @@ def main():
     series = {'000001': raw['sh'], '000688': raw['kc']}
     k60 = raw.get('k60') or {}
     out = dict(date=snap['date'], idx={}, calendar=[], validation=[], signals={}, rules={})
-    Is, Es, STs = {}, {}, {}
+    Is, Es, STs, RSs = {}, {}, {}, {}
     for code, rows in series.items():
         d, o, h, l, c, v = load_rows(rows); DATES[code] = d
         I = indicators(o, h, l, c, v); E = events_series(I); Is[code], Es[code] = I, E
         STs[code] = stage_series(I, E)
+        RSs[code] = rside_series(I, STs[code][0])
     GIDX.update({x: i for i, x in enumerate(DATES['000001'])})
     for code, rows in series.items():
         I, E = Is[code], Es[code]; st, kk, lowref = STs[code]; d = DATES[code]; DATES_CUR = d
@@ -465,7 +503,7 @@ def main():
             swings=[[d[i], round(float(p), 2), k] for (i, p, k) in piv if i >= t - 249] + ([[d[last[0]], round(float(last[1]), 2), last[2] + '?']] if last else []),
             legs=[[d[piv[j][0]], d[piv[j + 1][0]], round(float(piv[j + 1][1] / piv[j][1] - 1), 4), int(piv[j + 1][0] - piv[j][0])] for j in range(len(piv) - 1) if piv[j][0] >= t - 249]
                  + ([[d[piv[-1][0]], d[last[0]], round(float(last[1] / piv[-1][1] - 1), 4), int(last[0] - piv[-1][0])]] if last and piv else []),
-            events=evl[:10], stages=hist_stage,
+            events=evl[:10], stages=hist_stage, rside=rside_now(I, RSs[code], t, need, d),
             kd=[[d[i], *[round(float(x[i]), 2) for x in (I['o'], I['h'], I['l'], c)], round(float(I['v'][i]), 1),
                  *[None if I[k][i] != I[k][i] else round(float(I[k][i]), 2) for k in BAR_KEYS]] for i in range(max(0, t - 249), t + 1)])
     # 信号回测：上证 + 科创50 合并
@@ -513,7 +551,8 @@ def main():
     for code, start_date in (('000001', '2019-01-02'), ('000688', '2020-11-02')):
         d = DATES[code]; DATES_CUR = d; start = next(i for i, x in enumerate(d) if x >= start_date)
         start = max(start, 80); st, kk, _ = STs[code]
-        out['rules'][code] = rule_backtest(Is[code], st, kk, start)
+        out['rules'][code] = rule_backtest(Is[code], st, kk, start, RSs[code])
+        out['rules'][code]['rule_name'] = '右侧三层：三选二触发半仓、质量分 ≥ 2 加满、连续 2 日收破 MA20 离场'
         # 2026-12-09a：择时规则的夏普比率比同均值恒定仓位低 0.1 以上（上证回测 −0.24，95% 区间整段 < 0），该指数改为「固定持有」：
         # 阶段与确认清单只作提示，不分批、不因阶段调仓、不因失效位减仓（同期回测里 60 日低点止损同样跑输持有）
         rb = out['rules'][code]; rb['mode'] = 'hold' if rb['sharpe_diff'] <= HOLD_SHARPE_GAP else 'timing'
@@ -551,7 +590,7 @@ def main():
             st, kk, lowref = STs[code]
             tc = len(Is[code]['c']) - 1 - (t0 - t)          # 两个指数按距最新一天的偏移对齐
             assert DATES[code][tc] == DATES['000001'][t]
-            F[code] = SG.facts_at(Is[code], st, kk, lowref, tc, inv_prev_map.get(code), inv_now_map.get(code))
+            F[code] = SG.facts_at(Is[code], st, kk, lowref, tc, inv_prev_map.get(code), inv_now_map.get(code), RSs[code])
             sn = tc
             while sn > 0 and st[sn - 1] == st[tc]: sn -= 1
             days[code] = tc - sn + 1
