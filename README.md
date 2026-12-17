@@ -8,15 +8,15 @@
 
 | 路径 | 说明 |
 |---|---|
-| `index.html` | Claude 版页面（claude.ai artifact「A 股决策台 · Claude 版」的导出，署名已替换） |
-| `data/ledger.json`、`data/history.json` | Claude 版台账与资金面存档（截至 2026-12-16） |
+| `index.html` | Claude 版页面在发版当天的导出（署名已替换；不每天更新） |
+| `data/ledger.json`、`data/history.json` | Claude 版台账与资金面存档（发版时的快照，作 WorkBuddy 新部署的起点；不每天更新） |
 | `pipeline/bundle.json` | 每日任务代码包：全部源码打成一个 JSON（`files` 字段：路径 → 内容），`version` 字段为版本号 |
 | `workbuddy/` | **WorkBuddy 版的发布目录**：服务壳 `app.py`（srv-1.2）+ 代码包原样还原的 `pipeline/` + 起点数据 `data/` |
 | `docs/WorkBuddy任务提示词.md` | **给 WorkBuddy 的完整执行说明**（部署 + 每日定时任务 + 升级），不依赖对话上下文 |
 | `docs/WorkBuddy部署.md` | WorkBuddy 部署、验收与每日运行说明 |
 | `docs/右侧三层-2026-12-17.md` | 右侧交易规则（触发 → 质量分定仓位 → MA20 离场）与回测依据 |
 | `docs/强度检验-2026-12-16.md` | 「弱势里的反弹强度能否提升准确度」的检验记录（结论：不改模型） |
-| `archive/` | 两边的每日存档与比对结果（格式见 `archive/README.md`） |
+| `archive/` | 2026-12-18 前的每日存档（已停止）；此后只在发版时附带当天的 Claude 版 summary（见 `archive/README.md`） |
 | `manifest.json`、`verify.sh` | 文件清单与 sha256 校验 |
 
 ## 两个版本
@@ -27,6 +27,8 @@
 | Workbuddy 版 | WorkBuddy 平台上的 Python 服务（`workbuddy/app.py`），工作日 19:15 后自动或手动触发（与 Claude 版对齐） | A股决策台（WorkBuddy 平台，链接带访问口令，不公开） |
 
 两版用同一份代码包，计算完全相同，只有标题与版本标注不同；台账各自累积。同一天的结论应逐行一致，不一致视为故障。
+
+**分工（2026-12-18 起）**：GitHub 只放标准——代码包、口径、部署说明和版本号，只在发新代码包时更新。每天的数据、台账、复盘都留在两边平台；定期复盘用页面「阶段复盘」。两版一致性在每次发版时验收一次。每日任务不往 GitHub 写任何东西，也不需要 GitHub 写入凭据。
 
 ## 本地运行
 
@@ -42,6 +44,7 @@ curl -X POST -H "X-Token: <同上>" "http://localhost:8000/api/rebuild?force=1"
 
 ## 更新记录
 
+- 2026-12-18（分工调整，代码包不变）：停止每日存档。GitHub 只放标准（代码包、口径、部署说明），每天的数据与复盘留在两边平台；两版一致性改为每次发版时验收一次；WorkBuddy 每日任务去掉存档与推送，不再需要 GitHub 凭据。
 - 2026-12-18a：仓位方案 A——账户分两份（上证 50% + 科创50 50%），固定持有的一份满额，择时的一份按右侧三层 0 / 半仓 / 满仓；去掉 30% 占位底仓与风险分封顶（风险分只报警）。按外部评审核对修正：右侧批次映射、估值涨跌拆解的调样链接、PE 调样口径断点标注（科创50 12-14 PE 61.5→33.5）、基差按行情日期、主线 1 周 / 1 月合并、日历补 12 月会议、回测扣交易成本。新增全 A 情绪温度、立场 5 日检验、一致预期存档、宏观象限、Claude 版 AI 盘面解读（不进 summary 与存档）。说明见 `docs/仓位方案A与修正-2026-12-18a.md`。
 - 2026-12-18（部署调整，代码包不变）：WorkBuddy 每日存档改在独立克隆 `/workspace/archive-repo` 里做，不再在服务目录 stash / pull；代码升级前先备份 `workbuddy/data/` 并核对台账条数。GitHub 连接器须由仓库主人在 WorkBuddy App 里授权。
 - 2026-12-17（部署调整，代码包不变）：两边运行时间改为 19:15 / 19:20；WorkBuddy 强制重建改为本机 127.0.0.1 调用（平台网关会去掉 X-Token）、重试间隔 30 分钟；新增 `.gitignore` 忽略服务运行时文件；网络清单加 `fundf10.eastmoney.com`。
