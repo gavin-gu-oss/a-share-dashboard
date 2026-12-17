@@ -68,6 +68,15 @@ def fetch(today):
     raw['theme_pool'], raw['theme'], raw['theme_fail'] = P, rows, fail
     log(f"  主题指数：{len(rows)}/{len(P)} 个取到全历史" + (f"；失败：{'、'.join(fail)}" if fail else ''))
     if len(rows) < len(P) - 4: raise RuntimeError(f'主题指数取数失败过多（{len(fail)} 个：{"、".join(fail[:8])}）')
+    # 2026-12-18a 补短板：资金与情绪、盈利、汇率（只作信息，不进仓位规则；任何一块失败只影响该块）
+    import pro as PRO
+    try:
+        PP = PRO.fetch(raw, full, log); bad = PP.get('err') or {}
+        lab = dict(etf='上交所 ETF 份额', basis='股指期货基差', turnover='中证全指成交额', cnh='离岸人民币', margin='两融明细', fcst='业绩预告')
+        DS.SRC.append(dict(source='上交所 · 新浪 · 中证 · 东方财富（补短板模块）', used_for='ETF 份额估算净申赎、期指年化基差、全 A 成交额分位、两融与融资买入占比、业绩预告、离岸人民币、隐含盈利',
+                           status='ok' if not bad else '部分（未取到：' + '、'.join(lab.get(k, k) for k in bad) + '）'))
+    except Exception as e:
+        raw['pro'] = None; log('  补短板模块取数失败（不影响其余模块）：', e)
     # 执行 ETF 当日涨跌（新浪实时行情，不复权），用于和指数当日涨跌核对
     raw['etf_hq'] = {}
     ecodes = sorted({p['etf']['code'] for p in P if p.get('etf')})
@@ -428,7 +437,7 @@ def ust_fallback(snap, hist_path):
     return dict(asof=ty.get('asof'), y10=c['10Y'], y30=c['30Y'], d10=ty.get('change_10y_bp'), d30=round((c['30Y'] - prev['y30']) * 100) if prev else None,
                 hist=None, src='宏观底稿（财政部当天未取到）')
 
-def history_update(snap, prev_path):
+def history_update(snap, prev_path, pro=None):
     """每日资金面与宽度存档：为以后回测「资金 → 主线」积累历史"""
     H = json.load(open(prev_path)) if os.path.exists(prev_path) else []
     H = [h for h in H if h['date'] != snap['date']]
@@ -440,7 +449,7 @@ def history_update(snap, prev_path):
                   sec_meta=dict(n=sec.get('industry_count'), coverage=sec.get('coverage'), regime=sec.get('regime'), asof=sec.get('asof')),
                   gm=gm_slim(snap.get('gm') or {}), macro=macro_slim(snap.get('macro') or {}),
                   ust={k: (snap.get('ust') or {}).get(k) for k in ('asof', 'y10', 'y30', 'd10', 'd30')} if snap.get('ust') else None,
-                  events=[dict(key=e.get('key'), status=e.get('status'), impact=e.get('impact')) for e in (snap.get('events') or []) if isinstance(e, dict)]))
+                  events=[dict(key=e.get('key'), status=e.get('status'), impact=e.get('impact')) for e in (snap.get('events') or []) if isinstance(e, dict)], pro=pro or None))
     H.sort(key=lambda h: h['date'])
     json.dump(H, open(os.path.join(OUT, 'history.json'), 'w'), ensure_ascii=False)
     return dict(days=len(H), first=H[0]['date'], last=H[-1]['date'])
@@ -455,7 +464,7 @@ def build_page(snap, FC, T):
     eng = js('engine.js').replace("if (typeof module !== 'undefined') module.exports = { Engine, fmt };", '')
     out = (t.replace('/*FC*/', 'const FC = ' + dump(FC) + ';').replace('/*TECH*/', 'const TECH = ' + dump(T) + ';').replace('/*FORECAST*/', js('forecast.js')).replace('/*VIZ*/', js('viz.js'))
             .replace('/*DECISION*/', js('decision.js')).replace('/*REVIEW2*/', js('review2.js')).replace('/*SNAP*/', 'const SNAP = ' + dump(snap) + ';')
-            .replace('/*ENGINE*/', eng).replace('/*VALUATION*/', js('valuation.js')).replace('/*SCORECARD*/', js('scorecard.js')).replace('/*APP*/', js('app.js')))
+            .replace('/*ENGINE*/', eng).replace('/*VALUATION*/', js('valuation.js')).replace('/*SCORECARD*/', js('scorecard.js')).replace('/*PRO*/', js('pro.js')).replace('/*APP*/', js('app.js')))
     open(os.path.join(OUT, 'hk-dashboard.html'), 'w').write(out)
     return len(out)
 
@@ -520,7 +529,10 @@ def main():
     import review                                   # 2026-12-17a 阶段复盘：只读台账与日线，不影响任何预测
     closes = {'000001': [(r[0], r[2]) for r in raw['sh']], '000688': [(r[0], r[2]) for r in raw['kc']]}
     FC['scorecard'] = review.build(L, snap['date'], closes)
-    FC['history'] = history_update(snap, os.path.join(WORK, 'history_prev.json'))
+    import pro as PRO
+    try: FC['pro'] = PRO.build(raw, snap, FC, L, S, closes)
+    except Exception as e: FC['pro'] = None; log('  补短板模块整理失败（不影响其余模块）：', e)
+    FC['history'] = history_update(snap, os.path.join(WORK, 'history_prev.json'), PRO.slim(FC.get('pro')))
     n = build_page(snap, FC, T)
     st = [e for e in L['idx'] if e['status'] == '已结算']
     log(f'✓ 完成：页面 {n/1024:.0f} KB；台账 {len(L["idx"])} 条指数预测，已结算 {len(st)} 条' + (f'，80% 区间命中 {np.mean([e["hit80"] for e in st]):.0%}' if st else ''))
@@ -554,6 +566,14 @@ def main():
     live = [e for e in rv if e.get('src') != '按新规则回算']
     if live: summ.append(f"立场复盘（只计当日生成的 {len(live)} 次）：对 {sum(e['verdict'] == '对' for e in live)} · 错 {sum(e['verdict'] == '错' for e in live)} · 中性 {sum(e['verdict'] == '中性' for e in live)}；回算 {len(rv) - len(live)} 次不计入")
     summ.append(review.summary_line(FC['scorecard']))
+    pr = FC.get('pro') or {}
+    for k, nm in (('flows', '资金与情绪'), ('earn', '盈利'), ('policy', '政策与汇率')):
+        j = (pr.get(k) or {}).get('judge')
+        summ.append(f"{nm}：{j['tag']} · {j['head']}" if j else f"{nm}：本次未取到")
+    if pr.get('weekly'):
+        summ.append('周报：' + ' | '.join(pr['weekly']['lines'][:2]))
+        open(os.path.join(OUT, 'weekly.md'), 'w').write(f"# 周报 {pr['weekly']['label']}（截至 {snap['date']}）\n\n" + '\n'.join(f'- {x}' for x in pr['weekly']['lines']) + '\n')
+    if pr.get('err'): summ.append('补短板模块未取到：' + '；'.join(f'{k}（{v[:40]}）' for k, v in pr['err'].items()))
     if rv: summ.insert(2, f"昨日立场复盘：{rv[-1]['date'][5:]}「{rv[-1]['title']}」→ {rv[-1]['verdict']}（{rv[-1]['why']}）" + ('，该条为回算' if rv[-1].get('src') == '按新规则回算' else ''))
     summ.append(f"代码版本：{FC.get('code_ver') or '未标注'}（{EDITION}）")
     summ.append(f"资金口径：新浪板块资金（流入 − 流出）；主题指数与 PE：中证指数官网；资金面存档 {FC['history']['days']} 天")

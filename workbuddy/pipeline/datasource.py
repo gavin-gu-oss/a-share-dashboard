@@ -102,7 +102,10 @@ def sector_flows():
     ind.sort(key=lambda r: -r['main_net_inflow_cny'])
     tech = [r for r in con if any(w in r['name'] for w in TECH_WORDS)]
     tech = sorted(tech, key=lambda r: -abs(r['main_net_inflow_cny']))[:12]
-    return dict(universe='sina_industry', universe_label='新浪行业资金流（流入 − 流出）', industry_count=len(ind),
+    amt = sorted(ind, key=lambda r: -r['amount_cny']); tot = sum(r['amount_cny'] for r in ind)
+    crowd = dict(top5_share=round(sum(r['amount_cny'] for r in amt[:5]) / tot * 100, 1), top5=[dict(name=r['name'], share=round(r['amount_cny'] / tot * 100, 1)) for r in amt[:5]],
+                 n=len(ind), note='前 5 个行业成交额占新浪全部行业成交额之比') if tot else None
+    return dict(universe='sina_industry', universe_label='新浪行业资金流（流入 − 流出）', industry_count=len(ind), crowd=crowd,
                 inflow_count=sum(r['main_net_inflow_cny'] > 0 for r in ind), outflow_count=sum(r['main_net_inflow_cny'] < 0 for r in ind),
                 regime='mixed', top_inflow=ind[:5], top_outflow=ind[::-1][:5], unit='CNY', note='新浪板块资金：净流入 = 流入 − 流出（非超大单 + 大单口径）', concept_watch=tech)
 

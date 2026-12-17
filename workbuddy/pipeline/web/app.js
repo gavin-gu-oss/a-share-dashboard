@@ -397,6 +397,12 @@
       ['相对强弱', '相对强弱', RV.J.rs], ['市场宽度', '宽度', JA.breadth], ['行业资金', '资金', JA.flow], ['科技概念', '科技概念', RV.J.concepts], ['外围', '外围', RV.J.globe],
       ['中期趋势', '明细与口径', JA.stats], ['风险', '明细与口径', JA.score]];
     if (VAL.has) items.splice(items.findIndex(x => x[0] === '外围'), 0, ['估值', '估值', VAL.judge()]);
+    if (typeof PRO !== 'undefined' && PRO.has) {   // 2026-12-18a：资金与情绪、盈利、政策与汇率（只作信息）
+      if (PRO.J.flows) items.splice(items.findIndex(x => x[0] === '科技概念') + 1, 0, ['资金情绪', '资金与情绪', PRO.J.flows]);
+      if (PRO.J.earn) items.splice(items.findIndex(x => x[0] === '外围'), 0, ['盈利', '盈利', PRO.J.earn]);
+      if (PRO.J.policy) items.splice(items.findIndex(x => x[0] === '外围') + 1, 0, ['政策与汇率', '政策日历', PRO.J.policy]);
+    }
+    const PR = typeof PRO !== 'undefined' && PRO.has ? PRO : null;
     $('#view-review').innerHTML = `
       <div class="pagehead"><h2>${SNAP.date} ${week(SNAP.date)} 复盘</h2><span class="sub">${K.head}</span></div>
       ${K.html}
@@ -421,10 +427,12 @@
       ${TK ? `<section class="panel" data-nav="多周期"><div class="ph"><h2>多周期读数</h2><span class="sub">日线与 60 分钟并排</span></div>${V.jd(JA.mtf)}${mtfTable()}</section>` : ''}
       ${mtxH}${rsH}
       <div class="sect"><h3>情绪与资金</h3><span>默认收起，标题行即结论，点开看依据</span></div>
-      ${breadthPanel()}${flowPanel()}${conH}
-      <div class="sect"><h3>估值与外部环境</h3><span>估值与流动性 · 外围</span></div>
+      ${breadthPanel()}${flowPanel()}${conH}${PR ? PR.flowPanel() : ''}
+      <div class="sect"><h3>估值、盈利与外部环境</h3><span>估值与流动性 · 盈利 · 外围 · 政策日历</span></div>
       ${VAL.reviewPanel()}
+      ${PR ? PR.earnPanel() : ''}
       ${gloH}
+      ${PR ? PR.policyPanel() : ''}
       <section class="panel" data-nav="明细与口径"><div class="ph"><h2>明细与口径</h2><span class="sub">默认收起，点开查看</span></div><div class="apx">
         ${apx('统计读数', JA.stats, readingsTable())}
         ${apx('评分拆解', JA.score, `<div class="cols" style="gap:28px">${partsBlock('上证 · 趋势分', sSH)}${partsBlock('科创50 · 趋势分', sKC)}${riskParts('上证 · 风险分', R.rSH)}${riskParts('科创50 · 风险分', R.rKC)}</div>
@@ -434,7 +442,7 @@
     document.querySelectorAll('[data-kcode]').forEach(b => b.addEventListener('click', () => { kState.code = b.dataset.kcode; store.set('kcode', kState.code); drawK(); }));
     document.querySelectorAll('[data-kn]').forEach(b => b.addEventListener('click', () => { kState.n = +b.dataset.kn; store.set('kn', kState.n); drawK(); }));
     document.querySelectorAll('[data-ktf]').forEach(b => b.addEventListener('click', () => { kState.tf = b.dataset.ktf; store.set('ktf', kState.tf); drawK(); }));
-    VAL.bindReview();
+    VAL.bindReview(); if (PR) PR.bind(document.getElementById('view-review'));
     const kst = $('#kst'); if (kst) kst.addEventListener('click', () => { kState.st = kState.st ? 0 : 1; store.set('kst', kState.st); drawK(); });
     document.querySelectorAll('[data-kind]').forEach(b => b.addEventListener('click', () => { const k = b.dataset.kind; kState.ind[k] = kState.ind[k] ? 0 : 1; store.set('kind', kState.ind); drawK(); }));
     document.querySelectorAll('[data-goto]').forEach(b => b.addEventListener('click', () => { const t = document.querySelector(`#view-review [data-nav="${b.dataset.goto}"]`); if (!t) return;
@@ -504,7 +512,7 @@
   if (window.renderForecast) window.renderForecast();
   if (window.renderScorecard) window.renderScorecard();
   // 次要模块折叠：标题行显示该模块的结论（判断块的标签 + 一句话），点开看完整内容
-  const FOLD = { decision: [], review: ['多周期', '信号矩阵', '相对强弱', '宽度', '资金', '科技概念', '外围'],
+  const FOLD = { decision: [], review: ['多周期', '信号矩阵', '相对强弱', '宽度', '资金', '科技概念', '资金与情绪', '外围', '盈利', '政策日历'],
     forecast: ['估值检验', '可信度', '结构回测', '台账'] };
   const TITLE = { '触及概率': '关键点位触及概率' };
   // 没有判断块的模块：标题行直接给关键数字

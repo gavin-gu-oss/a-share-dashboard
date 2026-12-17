@@ -36,7 +36,7 @@
     if (!SC || !SC.periods || !SC.periods.length) { box.innerHTML = '<section class="panel" data-nav="成绩单"><div class="ph"><h2>阶段复盘</h2></div><p class="note">台账暂无数据。</p></section>'; return; }
     let key = store.get('sc-period', '1m'); if (!SC.periods.some(p => p.key === key)) key = '1m';
     const seg = SC.periods.map(p => `<button type="button" data-k="${p.key}" aria-pressed="${p.key === key}">${esc(p.label.replace('近 ', ''))}</button>`).join('');
-    box.innerHTML = `<section class="panel" data-nav="成绩单"><div class="ph"><h2>综合成绩单</h2><span class="sub">台账自 ${esc(SC.since)} 起，截至 ${esc(SC.asof)}</span></div>
+    box.innerHTML = `${typeof PRO !== 'undefined' && PRO.has ? PRO.weeklyPanel() : ''}<section class="panel" data-nav="成绩单"><div class="ph"><h2>综合成绩单</h2><span class="sub">台账自 ${esc(SC.since)} 起，截至 ${esc(SC.asof)}</span></div>
       <div class="seg" role="group" aria-label="复盘周期" style="margin:4px 0 14px">${seg}</div><div id="sc-body"></div></section>`;
     const draw = () => { const p = SC.periods.find(x => x.key === key); document.getElementById('sc-body').innerHTML = body(p);
       box.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === key)); };

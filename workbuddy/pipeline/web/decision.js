@@ -267,6 +267,7 @@ window.renderDecision2 = function () {
     </div></section>`;
 
   $('#view-decision').innerHTML = `${hero}
+    ${typeof PRO !== 'undefined' && PRO.has ? PRO.brief(R, T) : ''}
     ${calls}
     <div class="sect"><h3>两个指数</h3><span>阶段、确认清单与价位梯</span></div>
     <div class="cols" data-nav="两个指数">${idxCard('000001', SH, sSH)}${idxCard('000688', KC, sKC)}</div>
@@ -277,7 +278,7 @@ window.renderDecision2 = function () {
     <div class="sect"><h3>预期与复盘</h3><span>走势区间与昨日立场的检验</span></div>
     <section class="panel" data-nav="区间速览"><div class="ph"><h2>走势区间速览</h2><span class="sub">灰底为预测区；粗线为最可能形态的代表路径，形态判断回测无优势时改画中位数路径</span><button class="pill right" id="go-fc">查看完整预测</button></div><div class="fgrid">${fcCards}</div></section>
     ${reviewPanel}
-    <p class="foot">${SNAP.date} 收盘快照（数据 ${SNAP.gen.slice(11, 16)} 生成${FC.code_ver ? `，代码版本 ${FC.code_ver}` : ''}），每个交易日 18:00 自动更新。估值为中证 PE 口径。仅供个人研究，不构成投资建议。</p>`;
+    <p class="foot">${SNAP.date} 收盘快照（数据 ${SNAP.gen.slice(11, 16)} 生成${FC.code_ver ? `，代码版本 ${FC.code_ver}` : ''}），每个交易日 19:15 自动更新。估值为中证 PE 口径。仅供个人研究，不构成投资建议。</p>`;
 
   // 仓位输入
   const capIn = $('#in-cap2'), curIn = $('#in-cur2');

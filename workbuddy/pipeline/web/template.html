@@ -771,6 +771,26 @@ table.btab tbody tr.bgrp:not(:first-child) td { border-top: 10px solid var(--sur
 table.btab td.note { min-width: 150px; }
 /* 2026-12-17a：窄屏四个标签放得下——隐藏图标、缩小字号 */
 @media (max-width: 760px) { .tabs button { font-size: 13.5px; gap: 0; padding: 7px 2px; } .tabs button svg { display: none; } }
+
+/* 2026-12-18a 补短板模块 */
+.brief { display: grid; gap: 8px; }
+.br3 { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; align-items: start; padding: 8px 0; border-top: 1px solid var(--line); }
+.br3:first-child { border-top: 0; }
+.br3 .chip { justify-self: start; margin-top: 2px; }
+.br3 p { margin: 0; font-size: 14px; line-height: 1.65; }
+table.ptab td, table.ptab th { padding: 6px 8px; vertical-align: middle; font-size: 12.5px; }
+table.ptab .bar { position: relative; display: block; height: 10px; background: var(--sunk); border-radius: 3px; min-width: 60px; }
+table.ptab .bar i { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+table.ptab .bar::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--faint); }
+table.ptab.collapsed tr.xrow { display: none; }
+.pcell { min-width: 0; }
+.pcell .rkv { margin: 6px 0 8px; }
+.rkv.r3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 600px) { .rkv.r3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .br3 { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
+.stackbar { height: 12px; background: var(--sunk); border-radius: 4px; display: flex; gap: 2px; overflow: hidden; margin-top: 6px; }
+.stackbar i { display: block; height: 100%; background: var(--accent); }
+.kvline { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; font-size: 13px; }
+ol.wklines { margin: 12px 0 10px; padding-left: 20px; display: grid; gap: 6px; font-size: 13.5px; line-height: 1.6; }
 </style>
 
 <header class="top"><div class="top-in">
@@ -805,4 +825,5 @@ table.btab td.note { min-width: 150px; }
 <script>/*REVIEW2*/</script>
 <script>/*VALUATION*/</script>
 <script>/*SCORECARD*/</script>
+<script>/*PRO*/</script>
 <script>/*APP*/</script>
