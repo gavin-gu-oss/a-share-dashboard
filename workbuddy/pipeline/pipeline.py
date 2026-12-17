@@ -181,6 +181,8 @@ def checks(snap, raw, cal, S):
         src = '腾讯' if raw.get('tx_close', {}).get(tx) else '新浪日线'
         diff = abs(a / b - 1)
         res.append([f'{snap["idx"][code]["name"]}收盘双源', f'新浪 {a} vs {src} {b}（差 {diff*100:.3f}%）', diff < 0.0005])
+    kq = snap['idx']['000688']['q']
+    res.append(['科创50 成分涨跌家数', f"涨 {kq.get('advancers')} / 跌 {kq.get('decliners')}（共 {kq.get('breadth_total') or 0} 只）", (kq.get('breadth_total') or 0) >= 40])
     P = raw.get('theme_pool') or []; EXCLUDE.clear()
     for c in raw.get('theme_fail') or []: EXCLUDE[c] = '取数失败'
     miss = [q['name'] for c, q in THEME_QA.items() if q['last'] != d_tx]
@@ -463,6 +465,8 @@ def history_update(snap, prev_path, pro=None):
 # ---------------- 5. 页面 ----------------
 def build_page(snap, FC, T):
     t = open(os.path.join(WEB, 'template.html')).read()
+    if EDITION == 'Workbuddy 版':   # 2026-12-18b：WorkBuddy 服务直接输出这份 HTML（claude.ai 发布时会自动套外壳，WorkBuddy 不会），补 doctype 与手机 viewport，否则手机按 980px 桌面宽度渲染
+        t = '<!doctype html>\n<html lang="zh-CN">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n' + t
     t = t.replace(f'<title>{APP_NAME}</title>', f'<title>{APP_NAME} · {EDITION}</title>', 1) \
          .replace(f'</svg></span>{APP_NAME}</div>', f'</svg></span>{APP_NAME}<span style="margin-left:8px;font-size:.78em;font-weight:500;color:var(--muted)">{EDITION}</span></div>', 1)
     js = lambda n: open(os.path.join(WEB, n)).read()

@@ -1,7 +1,7 @@
 # WorkBuddy 任务提示词 · A 股决策台（Workbuddy 版）
 
 > 这份文件是**完整、独立**的执行说明，不依赖任何对话上下文。WorkBuddy 在任何对话里收到「按 docs/WorkBuddy任务提示词.md 执行」时，以本文件为准。
-> 代码包版本：**2026-12-18a**；服务壳：srv-1.2。更新：2026-12-18 Gavin Gu（停止每日存档：GitHub 只放代码与规范，每日数据与复盘留在各自平台；每日任务不再需要 GitHub 凭据）。
+> 代码包版本：**2026-12-18b**；服务壳：srv-1.2。更新：2026-12-18 Gavin Gu（停止每日存档：GitHub 只放代码与规范，每日数据与复盘留在各自平台；每日任务不再需要 GitHub 凭据）。
 
 ---
 
@@ -23,7 +23,7 @@
    - startCmd=`HK_READY_AT=19:15 REBUILD_TOKEN=<REBUILD_TOKEN> KEEPALIVE_URL='<站点地址>/api/health?sharecode=<sharecode>' python3 app.py`
 5. 首次重建：在服务所在的运行环境里调本机 `POST http://127.0.0.1:<PORT>/api/rebuild?force=1`（PORT 为服务端口，实测 8000），请求头 `X-Token: <REBUILD_TOKEN>`。平台网关会去掉 X-Token 头和 token 参数，从外网域名调用一律 401，不要再试。之后每 60 秒查 `/api/version`，直到不是 building（约 4 分钟，最多等 15 分钟）。
 6. 验收（逐项写实测值）：
-   - ① `/api/version`：`codeVersion=2026-12-18a`、`server=srv-1.2`、`edition=Workbuddy 版`
+   - ① `/api/version`：`codeVersion=2026-12-18b`、`server=srv-1.2`、`edition=Workbuddy 版`
    - ② `status=ready`，`dataDate` = 最近交易日
    - ③ 台账条数不少于：idx 114、theme 40、manual 2、stance 36、history 19
    - ④ summary 除「代码版本」一行外，与 Claude 版同一天逐行一致（2026-12-16 应为：今日立场「横盘，顺势持有」；上证、科创50 均「右侧确认 2/3」；末尾多一行「复盘（近 1 月）：…」）
@@ -42,7 +42,7 @@
 平台建不了定时任务时，说明原因；仓库主人会每天说「运行」，你照 a–d 执行。
 
 ## 三、代码升级
-仓库 main 上 `workbuddy/pipeline/VERSION` 变化时（Claude 发布新代码包；只有这时才需要碰仓库）：先停服务，把服务目录的 `workbuddy/data/` 整个复制到 `/workspace/data-backup-<日期>/`；在服务目录 `git pull`（不要 stash，有冲突就停下报告）；核对 `workbuddy/data/ledger.json`、`history.json` 的条数不少于备份，少了就用备份覆盖回去；再按原 startCmd 重新发布 `workbuddy/`，本机强制重建一次，做第一部分的验收 ①②④⑤。验收 ④ 用 `archive/claude/` 里与当前 dataDate 同一天的文件比对（Claude 每次发新代码包时附带一份）；同一天的文件不在就说明，不算失败。
+仓库 main 上 `workbuddy/pipeline/VERSION` 变化时（Claude 发布新代码包；只有这时才需要碰仓库）：先停服务，把服务目录的 `workbuddy/data/` 整个复制到 `/workspace/data-backup-<日期>/`；在服务目录 `git pull`（不要 stash，有冲突就停下报告）；核对 `workbuddy/data/ledger.json`、`history.json` 的条数不少于备份，少了就用备份覆盖回去；再按原 startCmd 重启沙箱里的服务，**并用平台发布脚本（publish.js，保持同一链接与 sharecode）把 `workbuddy/` 重新发布到线上实例**——网站访问的是线上实例，只改沙箱不会生效（2026-12-18 实测）。之后用**外网地址**（带 sharecode）做第一部分的验收 ①②④⑤，并用手机尺寸打开页面确认排版正常（字号正常、没有横向滚动）。线上实例当天更新成功后不会再自动重建；外网强制重建会被网关拦下，需要时说明，不要绕过。验收 ④ 用 `archive/claude/` 里与当前 dataDate 同一天的文件比对（Claude 每次发新代码包时附带一份）；同一天的文件不在就说明，不算失败。
 
 ## 边界
 - `workbuddy/pipeline/`、`workbuddy/app.py` 一律不改；报错原样上报，不换数据源，不自行改代码。

@@ -15,7 +15,7 @@ const RV = (() => {
       ['价格 vs MA20', x => { const d = x.close / x.ma[20] - 1; return [clamp(d / .06, -1, 1), fmt.pct(d)]; }],
       ['MACD', x => { const a = x.macd.dif > x.macd.dea, z = x.macd.dif > 0; return [a ? (z ? 1 : .45) : (z ? -.45 : -1), `${a ? '金叉' : '死叉'} · 轴${z ? '上' : '下'}`]; }],
       ['20 日动量', x => [clamp(x.ret20z / 2.5, -1, 1), `${fmt.pct(x.ret20)}`]],
-      ['涨跌宽度', x => { const b = (x.adv - x.dec) / (x.adv + x.dec); return [b, `${Math.round(x.decShare * 100)}% 下跌`]; }],
+      ['涨跌宽度', x => { if (x.decShare == null) return [0, '缺数据']; const b = (x.adv - x.dec) / (x.adv + x.dec); return [b, `${Math.round(x.decShare * 100)}% 下跌`]; }],
       ['量价', x => { const u = x.q.change > 0, hv = x.vr >= 1; return [u ? (hv ? .8 : .3) : (hv ? -.8 : -.35), `${hv ? '放量' : '缩量'}${u ? '上涨' : '下跌'}`]; }],
     ];
     const rev = [

@@ -217,7 +217,7 @@
     const [tone, head] = up >= .7 ? ['up', '普涨，情绪明显修复'] : up >= .55 ? ['up', '涨多跌少，情绪偏暖'] : up <= .3 ? ['down', '普跌，情绪恶化'] : up <= .45 ? ['down', '跌多涨少，情绪偏弱'] : ['neutral', '涨跌均衡，情绪中性'];
     const r = x => x.advancers / (x.advancers + x.unchanged + x.decliners), dSH = r(b.shanghai), dSZ = r(b.shenzhen);
     const side = Math.abs(dSH - dSZ) >= .1 ? `，${dSZ > dSH ? '深市强于沪市' : '沪市强于深市'}` : '';
-    return { tone, head, why: `两市上涨占 ${fmt.pct0(up)}（${t.advancers} 涨 / ${t.decliners} 跌）${side}；上证看沪市：上涨占 ${fmt.pct0(dSH)}（${b.shanghai.advancers} 涨 / ${b.shanghai.decliners} 跌）；科创50 成分股 ${KC.adv} 涨 ${KC.dec} 跌。单日宽度只反映当天情绪，连续 2–3 天维持才说明修复在延续。` };
+    return { tone, head, why: `两市上涨占 ${fmt.pct0(up)}（${t.advancers} 涨 / ${t.decliners} 跌）${side}；上证看沪市：上涨占 ${fmt.pct0(dSH)}（${b.shanghai.advancers} 涨 / ${b.shanghai.decliners} 跌）；${KC.decShare == null ? '科创50 成分股涨跌本次缺数据' : `科创50 成分股 ${KC.adv} 涨 ${KC.dec} 跌`}。单日宽度只反映当天情绪，连续 2–3 天维持才说明修复在延续。` };
   }
   function flowJudge() {
     const s = SNAP.sectors, RE = /半导体|元件|通信|电子|计算机|软件|互联网|传媒|光学|IT服务|游戏/;
@@ -320,12 +320,12 @@
     const rows = [
       ['沪市全部 A 股', b.shanghai.advancers, b.shanghai.unchanged, b.shanghai.decliners],
       ['深市全部 A 股', b.shenzhen.advancers, b.shenzhen.unchanged, b.shenzhen.decliners],
-      ['科创50 成分股', KC.adv, KC.unch, KC.dec],
+      ...(KC.decShare == null ? [] : [['科创50 成分股', KC.adv, KC.unch, KC.dec]]),
     ];
     return `<section class="panel" data-nav="宽度"><div class="ph"><h2>市场宽度</h2><span class="sub">两市合计 涨 ${b.total.advancers} · 平 ${b.total.unchanged} · 跌 ${b.total.decliners}</span></div>${V.jd(JA.breadth || breadthJudge())}
       <div class="breadth">${rows.map(([n, a, u, d]) => { const t = a + u + d; return `<div class="br-row"><div class="lbl"><span>${n}</span><span class="num"><span class="up">${a}</span> / <span class="faint">${u}</span> / <span class="down">${d}</span></span></div>
         <div class="br-bar" role="img" aria-label="${n}上涨 ${a} 平盘 ${u} 下跌 ${d}"><div style="width:${a / t * 100}%;background:var(--up)"></div><div style="width:${u / t * 100}%;background:var(--faint)"></div><div style="width:${d / t * 100}%;background:var(--down)"></div></div>
-        <div class="note">上涨占 ${fmt.pct0(a / t)} · 下跌占 ${fmt.pct0(d / t)}</div></div>`; }).join('')}</div></section>`;
+        <div class="note">上涨占 ${fmt.pct0(a / t)} · 下跌占 ${fmt.pct0(d / t)}</div></div>`; }).join('')}${KC.decShare == null ? '<p class="note">科创50 成分股涨跌家数本次没取到，已从宽度与风险分里剔除（按中性计）。</p>' : ''}</div></section>`;
   }
 
   function flowPanel() {

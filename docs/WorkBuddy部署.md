@@ -1,4 +1,4 @@
-# WorkBuddy 部署说明 · 代码包 2026-12-18a（srv-1.2）
+# WorkBuddy 部署说明 · 代码包 2026-12-18b（srv-1.2）
 
 > 目标：WorkBuddy 上的 A股决策台改成与 Claude 版**同一套代码、同一口径**，同一天的结论逐行一致。
 > 发布目录：本仓库的 `workbuddy/`。不要改 `workbuddy/pipeline/` 里的任何代码。
@@ -17,7 +17,7 @@ workbuddy/
 ├── app.py              # 服务壳 srv-1.2：调度 + 快照 + 页面，不做任何计算
 ├── requirements.txt    # numpy
 ├── tools/curl_shim.py  # 没有 curl 时自动启用
-├── pipeline/           # 代码包 2026-12-18a 原样还原（= ../pipeline/bundle.json）
+├── pipeline/           # 代码包 2026-12-18b 原样还原（= ../pipeline/bundle.json）
 └── data/               # 起点：Claude 版 2026-12-16 的台账与资金面存档；version.json 带 override，首次启动采用它
 ```
 
@@ -39,13 +39,13 @@ workbuddy/
    以 Claude 版 2026-12-16 的台账为新起点（旧台账已在第 2 步备份），之后各自累积。
 
 5. **首次重建**：在服务所在的运行环境里调本机 `POST http://127.0.0.1:<PORT>/api/rebuild?force=1`（实测 PORT=8000），请求头 `X-Token: <token>`（平台网关会去掉 X-Token，外网调用一律 401）；每 60 秒查 `/api/version`，直到 status 不是 building（实测约 4 分钟，最多等 15 分钟）。
-6. **网络**：平台需要能访问以下域名：`hq.sinajs.cn`、`*.finance.sina.com.cn`、`qt.gtimg.cn`、`web.ifzq.gtimg.cn`、`www.csindex.com.cn`、`datacenter-web.eastmoney.com`、`data.eastmoney.com`、`fundf10.eastmoney.com`（2026-12-18a 起，ETF 拆分核对）、`www.chinamoney.com.cn`、`query.sse.com.cn`、`home.treasury.gov`、`markets.newyorkfed.org`、`api.bls.gov`、`data-api.ecb.europa.eu`、`www.federalreserve.gov`。`GET /api/diag`（带 token）的 network 项会逐个实测。
+6. **网络**：平台需要能访问以下域名：`hq.sinajs.cn`、`*.finance.sina.com.cn`、`qt.gtimg.cn`、`web.ifzq.gtimg.cn`、`www.csindex.com.cn`、`datacenter-web.eastmoney.com`、`data.eastmoney.com`、`fundf10.eastmoney.com`（2026-12-18b 起，ETF 拆分核对）、`www.chinamoney.com.cn`、`query.sse.com.cn`、`home.treasury.gov`、`markets.newyorkfed.org`、`api.bls.gov`、`data-api.ecb.europa.eu`、`www.federalreserve.gov`。`GET /api/diag`（带 token）的 network 项会逐个实测。
 
 ## 4. 验收
 
 | # | 检查 | 预期 |
 |---|---|---|
-| ① | `/api/version` | `codeVersion=2026-12-18a`，`server=srv-1.2`，`edition=Workbuddy 版` |
+| ① | `/api/version` | `codeVersion=2026-12-18b`，`server=srv-1.2`，`edition=Workbuddy 版` |
 | ② | 首次重建 | `status=ready`，`dataDate` = 最近交易日 |
 | ③ | 台账条数不减（`/api/snapshots/{dataDate}`） | idx ≥ 114，theme ≥ 40，manual ≥ 2，stance ≥ 36，history ≥ 19 |
 | ④ | 与 Claude 版一致 | summary 除「代码版本」一行外，与 Claude 版同一天的结论逐行相同 |

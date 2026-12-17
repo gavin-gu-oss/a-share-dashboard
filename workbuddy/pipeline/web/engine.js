@@ -37,7 +37,7 @@ const Engine = (SNAP) => {
       hi20: hi(20), lo20: lo(20), hi60: hi(60), lo60: lo(60),
       dd: c[i] / h[iHi] - 1, vr, volVs5, boll, bollPos,
       rsi6: t.rsi.rsi6, rsi12: t.rsi.rsi12, kdj: t.kdj, macd: t.macd, arrangement: t.ma.arrangement,
-      adv, dec, unch, decShare: dec / (adv + dec), tech: TK ? TK.idx[code] : null,
+      adv, dec, unch, decShare: adv != null && dec != null && adv + dec > 0 ? dec / (adv + dec) : null, tech: TK ? TK.idx[code] : null,
     };
   }
 
@@ -48,7 +48,7 @@ const Engine = (SNAP) => {
     p.push({ k: 'MA20 vs MA60', v: x.ma[20] > x.ma[60] ? 7 : -7, note: x.ma[20] > x.ma[60] ? '中期向上' : '中期向下' });
     p.push({ k: '均线排列', v: x.arrangement === 'bullish_alignment' ? 5 : x.arrangement === 'bearish_alignment' ? -5 : 0, note: x.arrangement === 'bullish_alignment' ? '多头排列' : x.arrangement === 'bearish_alignment' ? '空头排列' : '交织' });
     p.push({ k: '20 日动量', v: clamp(x.ret20z * 6, -15, 15), note: `${fmt.pct(x.ret20)} · ${x.ret20z.toFixed(1)}σ` });
-    p.push({ k: '涨跌宽度', v: (x.adv - x.dec) / (x.adv + x.dec) * 10, note: `涨 ${x.adv} / 跌 ${x.dec}` });
+    p.push(x.decShare == null ? { k: '涨跌宽度', v: 0, note: '缺成分涨跌数据，按 0 计' } : { k: '涨跌宽度', v: (x.adv - x.dec) / (x.adv + x.dec) * 10, note: `涨 ${x.adv} / 跌 ${x.dec}` });
     const up = x.q.change > 0;
     const vs = up ? (x.vr >= 1 ? 5 : 2) : (x.vr >= 1 ? -5 : -2);
     p.push({ k: '量价', v: vs, note: `${up ? '上涨' : '下跌'} · 量比 ${x.vr.toFixed(2)}` });
@@ -71,7 +71,7 @@ const Engine = (SNAP) => {
     const p = [
       { k: '波动', w: 0.30, v: x.rv20Pct * 100, note: `20 日年化 ${fmt.pct0(x.rv20)}，处于近一年第 ${Math.round(x.rv20Pct * 100)} 百分位` },
       { k: '回撤', w: 0.25, v: clamp(-x.dd / x.rv250 * 60, 0, 100), note: `距一年高点 ${fmt.pct(x.dd)}` },
-      { k: '宽度', w: 0.25, v: clamp((x.decShare - 0.5) / 0.4 * 100, 0, 100), note: `下跌家数占 ${fmt.pct0(x.decShare)}` },
+      x.decShare == null ? { k: '宽度', w: 0.25, v: 50, note: '缺成分涨跌数据，按中性 50 计' } : { k: '宽度', w: 0.25, v: clamp((x.decShare - 0.5) / 0.4 * 100, 0, 100), note: `下跌家数占 ${fmt.pct0(x.decShare)}` },
       { k: '趋势', w: 0.20, v: (x.close < x.ma[20] ? 50 : 0) + (x.close < x.ma[60] ? 50 : 0), note: `${x.close < x.ma[20] ? '低于' : '高于'} MA20，${x.close < x.ma[60] ? '低于' : '高于'} MA60` },
     ];
     return { parts: p, score: p.reduce((s, a) => s + a.w * a.v, 0) };

@@ -305,9 +305,16 @@ def fetch_all(today):
         if node:
             nodes[code] = node_all(node); bre[code] = breadth_of(nodes[code])
         else:
-            cq = hq(['sh' + c for c in kc50_codes()])
-            ch = [float(v[3]) / float(v[2]) - 1 for v in cq.values() if len(v) > 3 and float(v[3] or 0) > 0 and float(v[2] or 0) > 0]
-            bre[code] = dict(advancers=sum(x > 0 for x in ch), decliners=sum(x < 0 for x in ch), unchanged=sum(x == 0 for x in ch), breadth_total=len(ch))
+            # 2026-12-18b：科创50 成分涨跌优先用沪市节点里同一批行情（与全 A 宽度同源）；节点没有时才单独取实时行情。
+            # 午夜后新浪实时行情的现价会清零，单独取会得到 0 家，所以 0 家时记为缺失（None），不当作真实的 0
+            kcs = set(kc50_codes()); rows = [r for r in nodes.get('000001', []) if (r.get('code') or '') in kcs]
+            if len(rows) >= 40:
+                b = breadth_of(rows)
+            else:
+                cq = hq(['sh' + c for c in kcs])
+                ch = [float(v[3]) / float(v[2]) - 1 for v in cq.values() if len(v) > 3 and float(v[3] or 0) > 0 and float(v[2] or 0) > 0]
+                b = dict(advancers=sum(x > 0 for x in ch), decliners=sum(x < 0 for x in ch), unchanged=sum(x == 0 for x in ch), breadth_total=len(ch))
+            bre[code] = b if b['breadth_total'] >= 40 else dict(advancers=None, decliners=None, unchanged=None, breadth_total=0)
         quote = dict(last=round(last, 2), prev_close=round(prev, 2), change=round(last - prev, 2), change_pct=round((last / prev - 1) * 100, 2),
                      open=round(float(a[1]), 2), high=round(float(a[4]), 2), low=round(float(a[5]), 2), volume_hand=float(a[8]), amount_cny=float(a[9]), **bre[code])
         rows = hist[code]
