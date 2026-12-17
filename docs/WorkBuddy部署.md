@@ -33,13 +33,13 @@ workbuddy/
 | language | `python` |
 | 目录 | `workbuddy/` |
 | installCmd | `pip install -r requirements.txt` |
-| startCmd | `HK_READY_AT=18:30 REBUILD_TOKEN=<token> KEEPALIVE_URL='<站点地址>/api/health?sharecode=<sharecode>' python3 app.py` |
+| startCmd | `HK_READY_AT=19:15 REBUILD_TOKEN=<token> KEEPALIVE_URL='<站点地址>/api/health?sharecode=<sharecode>' python3 app.py` |
 | GitHub 持久化（可选） | `STATE_GH_TOKEN` + `STATE_GH_REPO`，路径默认 `workbuddy-state/a-share-desk` |
 
    以 Claude 版 2026-12-16 的台账为新起点（旧台账已在第 2 步备份），之后各自累积。
 
-5. **首次重建**：`POST {URL}/api/rebuild?force=1&sharecode=<sharecode>`，请求头 `X-Token: <token>`；每 60 秒查 `/api/version`，直到 status 不是 building（实测约 4 分钟，最多等 15 分钟）。
-6. **网络**：平台需要能访问以下域名：`hq.sinajs.cn`、`*.finance.sina.com.cn`、`qt.gtimg.cn`、`web.ifzq.gtimg.cn`、`www.csindex.com.cn`、`datacenter-web.eastmoney.com`、`data.eastmoney.com`、`www.chinamoney.com.cn`、`query.sse.com.cn`、`home.treasury.gov`、`markets.newyorkfed.org`、`api.bls.gov`、`data-api.ecb.europa.eu`、`www.federalreserve.gov`。`GET /api/diag`（带 token）的 network 项会逐个实测。
+5. **首次重建**：在服务所在的运行环境里调本机 `POST http://127.0.0.1:<PORT>/api/rebuild?force=1`（实测 PORT=8000），请求头 `X-Token: <token>`（平台网关会去掉 X-Token，外网调用一律 401）；每 60 秒查 `/api/version`，直到 status 不是 building（实测约 4 分钟，最多等 15 分钟）。
+6. **网络**：平台需要能访问以下域名：`hq.sinajs.cn`、`*.finance.sina.com.cn`、`qt.gtimg.cn`、`web.ifzq.gtimg.cn`、`www.csindex.com.cn`、`datacenter-web.eastmoney.com`、`data.eastmoney.com`、`fundf10.eastmoney.com`（2026-12-17c 起，ETF 拆分核对）、`www.chinamoney.com.cn`、`query.sse.com.cn`、`home.treasury.gov`、`markets.newyorkfed.org`、`api.bls.gov`、`data-api.ecb.europa.eu`、`www.federalreserve.gov`。`GET /api/diag`（带 token）的 network 项会逐个实测。
 
 ## 4. 验收
 
@@ -56,7 +56,7 @@ Claude 在自己的沙箱里按同样方式实跑过（2026-12-16）：①–④
 
 ## 5. 每日运行
 
-工作日 18:30（北京时间，与 Claude 版对齐）后，任意一种方式都会触发当天更新：打开页面、点页面右下角「检查更新」、或 `GET {URL}/api/wake?sharecode=<sharecode>`。服务自己跑完、自己更新页面（约 4–8 分钟）；之后每 60 秒查一次 `/api/version`，直到 `status=ready` 且 `dataDate` = 今天，再读 `/api/snapshots/{dataDate}` 的 summary 汇报。返回 why 的含义：「今天已更新」→ 直接读结果；「不在更新时段」→ 18:00 前；「等待重试间隔」→ 数据源还没出当天收盘；「今天已确认无新收盘数据」→ 休市。
+工作日 19:15（北京时间，与 Claude 版对齐；中证主题指数与 PE 约 18:30–19:00 以后才出齐）后，任意一种方式都会触发当天更新：打开页面、点页面右下角「检查更新」、或 `GET {URL}/api/wake?sharecode=<sharecode>`。服务自己跑完、自己更新页面（约 4–8 分钟）；之后每 60 秒查一次 `/api/version`，直到 `status=ready` 且 `dataDate` = 今天，再读 `/api/snapshots/{dataDate}` 的 summary 汇报。返回 why 的含义：「今天已更新」→ 直接读结果；「不在更新时段」→ 19:15 前；「等待重试间隔」→ 数据源还没出当天收盘；「今天已确认无新收盘数据」→ 休市。
 
 ## 6. 边界
 

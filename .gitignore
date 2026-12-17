@@ -1,0 +1,9 @@
+# WorkBuddy 服务运行时文件（不属于交付物）
+workbuddy/data/snapshots/
+workbuddy/data/.state/
+workbuddy/data/runs.json
+workbuddy/data/sched.json
+workbuddy/data/server.log
+workbuddy/pipeline/work/
+workbuddy/pipeline/out/
+__pycache__/

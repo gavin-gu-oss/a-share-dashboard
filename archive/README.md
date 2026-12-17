@@ -4,8 +4,8 @@
 
 | 目录 | 谁写 | 何时 |
 |---|---|---|
-| `claude/YYYY/MM-DD.json` | Claude 每日定时任务 | 工作日 18:30 运行后 |
-| `workbuddy/YYYY/MM-DD.json` | WorkBuddy 每日定时任务 | 工作日 18:35 运行后 |
+| `claude/YYYY/MM-DD.json` | Claude 每日定时任务 | 工作日 19:15 运行后 |
+| `workbuddy/YYYY/MM-DD.json` | WorkBuddy 每日定时任务 | 工作日 19:20 运行后 |
 | `workbuddy/ledger/YYYY-MM-DD.json` | WorkBuddy | 每周五，完整台账备份 |
 | `compare/YYYY/MM-DD.json` | Claude 每日定时任务 | 两边同一天的存档都在时 |
 
