@@ -177,3 +177,21 @@ def review(e, nxt):
         v = '错' if dn else ('对' if ras and all(x >= 0 for x in ras) and any(x >= 0.5 for x in ras) else '中性')
         why = {'对': '跟进后两个指数都没跌，且有明显上涨', '错': '跟进后指数明显下跌', '中性': '跟进后涨跌不明显'}[v]
     return dict(next=res, verdict=v, why=why, lines=lines)
+
+
+def review5(e, paths):
+    """2026-12-18a 波段检验：立场之后 5 个交易日的收盘路径（paths = {code: [5 个收盘]}），按 1.5 倍日 ATR 判断有没有避开回撤 / 抓住上涨。
+    防守：期间最低收盘跌超 1.5 ATR 记对；没有、但最高收盘涨超 1.5 ATR 记错。观望：跌超 1.5 ATR 记对，涨超 2 ATR 记错。
+    进攻：跌超 1.5 ATR 记错；涨超 1.5 ATR 且没跌超记对。其余中性。任一指数满足即算"""
+    up, dn, ex = [], [], {}
+    for c, r in e['ref'].items():
+        if c not in paths: continue
+        a = [x / r['close'] - 1 for x in paths[c]]; at = r['atrp']
+        u, d = max(a) / at, min(a) / at; up.append(u); dn.append(d)
+        ex[c] = dict(maxu=round(u, 2), maxd=round(d, 2), end=round(a[-1], 5))
+    if not up: return None
+    hitd, p = min(dn) <= -1.5, e['posture']
+    if p == '防守': v = '对' if hitd else ('错' if max(up) >= 1.5 else '中性')
+    elif p == '观望': v = '对' if hitd else ('错' if max(up) >= 2 else '中性')
+    else: v = '错' if hitd else ('对' if max(up) >= 1.5 else '中性')
+    return dict(v5=v, x5=ex)

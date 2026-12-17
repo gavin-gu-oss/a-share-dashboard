@@ -53,13 +53,13 @@ const PRO = (() => {
     const nm = c => c === '000001' ? '上证' : '科创50';
     const hold = c => T && T.rules && T.rules[c] && T.rules[c].mode === 'hold';
     const rs = c => { const x = T && T.idx[c]; if (!x) return '—'; return hold(c) ? '固定持有' : `右侧${x.rside ? x.rside.label : '—'}${x.rside ? `（质量分 ${x.rside.q}/4）` : ''}`; };
-    rows.push(['结论', `${esc(S.posture || '立场')}：<b>${esc(S.t)}</b>。目标权益仓位 ${Math.round(P.lo)}–${Math.round(P.hi)}%；上证${rs('000001')}，科创50 ${rs('000688')}。`]);
+    rows.push(['结论', `${esc(S.posture || '立场')}：<b>${esc(S.t)}</b>。目标权益仓位 ${Math.round(P.center)}%（上证 ${Math.round(P.sh)}% + 科创50 ${Math.round(P.kc)}%）；上证${rs('000001')}，科创50 ${rs('000688')}。`]);
     const why = [];
     if (T) why.push(`阶段 上证「${T.idx['000001'].stage.k}」、科创50「${T.idx['000688'].stage.k}」`);
     if (J.flows) why.push(`资金${J.flows.tag}`);
     if (J.earn) why.push(J.earn.tag);
     if (J.policy) why.push(J.policy.tag === '平稳' ? '外部平稳' : J.policy.tag);
-    why.push(`风险分 ${Math.round(R.risk)}`);
+    why.push(`风险分 ${Math.round(R.risk)}${P.riskAlert ? '（报警，不改仓位）' : ''}`);
     rows.push(['依据', why.join('；') + '。资金、盈利、汇率只作参考，不改仓位（回测里加进规则没有改善）。']);
     const watch = [];
     if (T) ['000688', '000001'].forEach(c => { const x = T.idx[c], close = SNAP.idx[c].q.last;
@@ -72,10 +72,22 @@ const PRO = (() => {
       <div class="brief">${rows.map(([k, v]) => `<div class="br3"><span class="chip neutral">${k}</span><p>${v}</p></div>`).join('')}</div></section>`;
   }
 
+  // ---------- AI 盘面解读（只在 Claude 版由定时任务注入；不进规则、summary 与存档） ----------
+  function narr() {
+    const N = typeof NARR !== 'undefined' ? NARR : null;
+    if (!N || N.date !== SNAP.date || !Array.isArray(N.points) || !N.points.length) return '';
+    return `<section class="panel" data-nav="盘面解读"><div class="ph"><h2>盘面解读</h2><span class="sub">AI 根据本页数据撰写，只作参考；不改任何数字、仓位与规则，不进存档</span></div>
+      <ul class="narr">${N.points.map(p => `<li><span class="chip neutral">${esc(p.k)}</span> ${esc(p.t)}</li>`).join('')}</ul>
+      ${N.by ? `<p class="note">撰写：${esc(N.by)}</p>` : ''}</section>`;
+  }
+
   // ---------- 资金与情绪（复盘页） ----------
   function flowPanel() {
     const f = X && X.flows; if (!f) return `<section class="panel" data-nav="资金与情绪"><div class="ph"><h2>资金与情绪</h2></div>${miss('资金与情绪')}</section>`;
     let h = V.jd(f.judge);
+    if (f.micro) { const m = f.micro;
+      h += `<h4 class="h4" style="margin-top:6px">情绪温度 <span class="faint" style="font-weight:500">全 A ${m.n} 只，与涨跌家数同一批行情</span></h4>
+        <div class="rkv r4">${kv('中位数涨跌', pc(m.median_pct, 2), '一半股票好于这个数')}${kv('涨停 / 跌停', `<span class="up">${m.limit_up}</span> / <span class="down">${m.limit_down}</span>`, 'N / C 新股不计')}${kv('大涨 / 大跌（±5%）', `<span class="up">${m.big_up}</span> / <span class="down">${m.big_down}</span>`)}${kv('成交前 5% 个股占比', m.top5pct_amt_share != null ? m.top5pct_amt_share + '%' : '—', '越高越抱团')}</div>`; }
     if (f.etf) {
       const g = f.etf.groups, mx = Math.max(...g.map(x => Math.abs(x.d5 || 0)));
       h += `<h4 class="h4" style="margin-top:6px">ETF 估算净申赎 <span class="faint" style="font-weight:500">截至 ${md(f.etf.asof)} · 上交所份额 × 最新价</span></h4>
@@ -101,7 +113,7 @@ const PRO = (() => {
     if (f.crowd) h += `<h4 class="h4" style="margin-top:14px">成交集中度 <span class="faint" style="font-weight:500">${esc(f.crowd.note)}</span></h4>
       <div class="stackbar">${f.crowd.top5.map((x, i) => `<i style="width:${x.share}%;opacity:${1 - i * .14}" title="${esc(x.name)} ${x.share}%"></i>`).join('')}</div>
       <div class="legend">${f.crowd.top5.map(x => `<span>${esc(x.name)} ${x.share}%</span>`).join('')}<span class="faint">前 5 合计 ${f.crowd.top5_share}%（${f.crowd.n} 个行业）</span></div>`;
-    return `<section class="panel" data-nav="资金与情绪"><div class="ph"><h2>资金与情绪</h2><span class="sub">ETF 申赎 · 两融 · 期指基差 · 成交额 · 集中度</span></div>${h}</section>`;
+    return `<section class="panel" data-nav="资金与情绪"><div class="ph"><h2>资金与情绪</h2><span class="sub">情绪温度 · ETF 申赎 · 两融 · 期指基差 · 成交额 · 集中度</span></div>${h}</section>`;
   }
 
   // ---------- 盈利（复盘页 · 估值段） ----------
@@ -122,6 +134,10 @@ const PRO = (() => {
         </tbody></table></div>${t.length > 12 ? `<button class="pill" type="button" data-expand="pro-earn">展开全部 ${t.length} 个</button>` : ''}
         <p class="note">动量排名 = 主线 1 周期限的排名（1 = 最强）。共振 = 动量前 10 且盈利同比为正；只有动量 = 动量前 10 但盈利同比为负，涨势缺少业绩支撑；盈利改善但没涨 = 动量后 10 但盈利同比 &gt; 10%。全收益指数（红利低波、银行）的隐含盈利含分红再投资，会偏高几个百分点。</p>`;
     }
+    if (e.cons) { const c = e.cons;
+      h += `<h4 class="h4" style="margin-top:14px">一致预期修正 <span class="faint" style="font-weight:500">科创50、上证50 成分股的机构一致预期 EPS，与 30 天前的存档比</span></h4>`
+        + (c.status === 'ok' ? `<div class="rkv r3">${Object.values(c.groups).map(g => kv(g.name, `<span class="up">${g.up}</span> 上调 / <span class="down">${g.down}</span> 下调`, `修正广度 ${g.breadth > 0 ? '+' : ''}${g.breadth}%（对比 ${md(c.base)}）`)).join('')}</div>`
+          : `<p class="note">${esc(c.status)}。来源：东方财富 RPT_WEB_RESPREDICT。</p>`); }
     const f = e.fcst;
     if (f && f.periods) {
       h += `<h4 class="h4" style="margin-top:14px">业绩预告 <span class="faint" style="font-weight:500">全市场，按公司取最新一条</span></h4>
@@ -143,12 +159,16 @@ const PRO = (() => {
     const star = n => '●'.repeat(n) + '<span class="faint">' + '●'.repeat(3 - n) + '</span>';
     const tb = (list, t) => list.length ? `<h4 class="h4" style="margin-top:6px">${t}</h4><div class="scroll-x"><table class="ptab" style="min-width:520px"><thead><tr><th>日期</th><th>事件</th><th>重要度</th><th>说明</th><th>来源</th></tr></thead><tbody>
       ${list.map(e => `<tr><td class="num">${md(e.d)} <span class="faint">${wk(e.d)}</span></td><td><b>${esc(e.k)}</b></td><td style="font-size:10px;letter-spacing:1px;color:var(--accent)">${star(e.imp)}</td><td class="note" style="margin:0">${esc(e.note)}</td><td><span class="chip ${e.src === '官方' ? 'ok' : e.src === '规则' ? 'neutral' : 'warn'}">${e.src}</span></td></tr>`).join('')}</tbody></table></div>` : '';
+    if (p.quad) { const q = p.quad;
+      h += `<h4 class="h4" style="margin-top:6px">宏观象限 <span class="faint" style="font-weight:500">${esc(q.note)}</span></h4>
+        <div class="quad">${[['信用改善', '货币宽松'], ['信用改善', '货币偏紧'], ['信用收紧', '货币宽松'], ['信用收紧', '货币偏紧']].map(([c, m]) => `<div class="${c === q.credit && m === q.money ? 'on' : ''}"><b>${c} · ${m}</b></div>`).join('')}</div>
+        <p class="note" style="margin-top:6px"><b>${esc(q.k)}</b>：${esc(q.read)}。M1 − M2 剪刀差 ${q.m1m2}（${q.m_asof}，3 个月 ${q.m1m2_3m > 0 ? '+' : ''}${q.m1m2_3m}）；10 年国债 ${q.y10}%（60 日 ${q.dy10_bp > 0 ? '+' : ''}${q.dy10_bp}bp，截至 ${md(q.y_asof)}）。</p>`; }
     h += tb(sure, '确定日期（官方 / 规则）') + tb(est, '惯例推算（日期可能差 1–3 天，以官方发布日程为准）');
     if (p.cnh) { const c = p.cnh;
       h += `<h4 class="h4" style="margin-top:14px">离岸人民币 USDCNH <span class="faint" style="font-weight:500">截至 ${md(c.asof)} · 数值上升 = 人民币贬值</span></h4>
         <div class="cols" style="gap:24px"><div class="rkv r4">${kv('最新', c.last.toFixed(4))}${kv('5 日', pc(c.d5, 2))}${kv('20 日', pc(c.d20, 2))}${kv('60 日', pc(c.d60, 2))}</div>
         <div>${line(c.hist, { color: 'var(--accent)', dec: 3, label: '离岸人民币近一年' })}<div class="legend"><span class="faint">近一年 ${pctile(c.pct1y)}；${esc(c.src)}</span></div></div></div>`; }
-    return `<section class="panel" data-nav="政策日历"><div class="ph"><h2>政策日历与汇率</h2><span class="sub">未来 45 天 · 官方 / 规则 / 惯例分开列</span></div>${h}</section>`;
+    return `<section class="panel" data-nav="政策日历"><div class="ph"><h2>政策日历与汇率</h2><span class="sub">宏观象限 · 未来 45 天事件（官方 / 规则 / 惯例分开列）· 离岸人民币</span></div>${h}</section>`;
   }
 
   // ---------- 本周周报（阶段复盘页） ----------
@@ -169,5 +189,5 @@ const PRO = (() => {
     (root || document).querySelectorAll('[data-expand]').forEach(b => b.addEventListener('click', () => { const t = document.getElementById(b.dataset.expand); if (!t) return;
       if (!b.dataset.lab) b.dataset.lab = b.textContent; const c = t.classList.toggle('collapsed'); b.textContent = c ? b.dataset.lab : '收起'; }));
   }
-  return { has: !!X, J, brief, flowPanel, earnPanel, policyPanel, weeklyPanel, bind };
+  return { has: !!X, J, brief, narr, flowPanel, earnPanel, policyPanel, weeklyPanel, bind };
 })();

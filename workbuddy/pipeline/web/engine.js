@@ -116,25 +116,22 @@ const Engine = (SNAP) => {
   const rSH = riskScore(SH), rKC = riskScore(KC), ext = externalRisk();
   const risk = 0.9 * (0.55 * rSH.score + 0.45 * rKC.score) + 0.1 * ext.score;
 
-  // 权益内部：上证（宽基）vs 科创50，按波动倒数配，再按相对强弱倾斜 ±10pp
-  const invSH = 1 / SH.rv20, invKC = 1 / KC.rv20;
-  const kcBase = invKC / (invSH + invKC);
-  let tilt = clamp((KC.ret20 - SH.ret20) * 0.5, -0.10, 0.10);
-  if (risk >= 70) tilt = Math.min(tilt, 0);
-  const kcW = clamp(kcBase + tilt, 0, 0.5), shW = 1 - kcW;
-
+  // 2026-12-18a 仓位方案 A：账户分两份，上证一份 50%、科创50 一份 50%（替代原来的 30% 占位底仓 + 阶段加减 + 风险分封顶）
+  const SLEEVE = 50, shW = 0.5, kcW = 0.5, kcBase = 0.5, tilt = 0;
   const TACT = { '上升': 20, '右侧确认': 10, '震荡': 0, '止跌待确认': -5, '超跌': -5, '下跌': -10 };
-  const base = 30;                                                   // 估值底仓：数据源暂无估值，取中性值
   // 执行模式（2026-12-09a）：择时回测明显跑输恒定仓位的指数 = 固定持有，阶段不再调整它那一份仓位
   const modeOf = code => (TK && TK.rules && TK.rules[code] && TK.rules[code].mode) || 'timing';
   const holdSH = modeOf('000001') === 'hold', holdKC = modeOf('000688') === 'hold';
   // 2026-12-17b：择时模式的指数按右侧三层的当日仓位调整（满仓 +20、半仓 +10、空仓按阶段且不为正）
   const rsOf = x => x && x.tech && x.tech.rside;
-  const tactOf = (x, st) => { const rs = rsOf(x); if (!rs) return TACT[st]; return rs.pos >= 1 ? 20 : rs.pos > 0 ? 10 : Math.min(0, TACT[st]); };
-  const tactical = shW * (holdSH ? 0 : tactOf(SH, sSH.state)) + kcW * (holdKC ? 0 : tactOf(KC, sKC.state));
-  const cap = risk >= 70 ? 40 : risk >= 55 ? 50 : risk >= 40 ? 65 : 80;
-  const center = clamp(base + tactical, 10, cap);
-  const position = { base, tactical, cap, center, lo: Math.max(5, center - 5), hi: Math.min(cap, center + 5), shW, kcW, kcBase, tilt, holdSH, holdKC };
+  // 每一份：固定持有 = 满额；择时 = 右侧三层的 0 / 半仓 / 满仓；没有结构层数据时按阶段（上升满、右侧确认半、其余 0）
+  const sleeveOf = (x, hold, st) => { if (hold) return 1; const rs = rsOf(x); if (rs) return rs.pos; return st === '上升' ? 1 : st === '右侧确认' ? 0.5 : 0; };
+  const sSh = sleeveOf(SH, holdSH, sSH.state), sKc = sleeveOf(KC, holdKC, sKC.state);
+  const center = SLEEVE * sSh + SLEEVE * sKc;
+  // 风险分只报警、不再封顶（权重未经检验，2026-12-18a 起不进仓位）
+  const riskAlert = risk >= 70 ? '高' : risk >= 55 ? '偏高' : null;
+  const position = { center, lo: Math.max(0, center - 5), hi: Math.min(100, center + 5), sh: SLEEVE * sSh, kc: SLEEVE * sKc, sSh, sKc, sleeve: SLEEVE,
+    shW, kcW, kcBase, tilt, holdSH, holdKC, riskAlert, base: null, tactical: center - 50, cap: 100 };
 
   let stance = risk >= 70 ? (sSH.state === '超跌' ? { t: '防守，不追杀', tone: 'crit' } : { t: '优先控风险', tone: 'crit' })
     : risk >= 55 ? { t: '谨慎持有', tone: 'warn' } : sSH.state === '上升' ? { t: '顺势持有', tone: 'ok' } : { t: '均衡观望', tone: 'neutral' };
@@ -177,7 +174,7 @@ const Engine = (SNAP) => {
       const t = x.tech, k = t.nconf, need = t.need, tp = t.touch5 || {};
       if (modeOf(x.code) === 'hold') {   // 固定持有：不分批，失效位只作风险提示
         const rb = TK.rules[x.code];
-        batches.push({ n: 0, name: '固定持有', share: 1, cond: `择时回测跑输同均值恒定仓位（夏普差 ${rb.sharpe_diff.toFixed(2)}），按目标权重一次持有，不分批`, done: true, idx: x, who: x.name, passed: rb.verdict || 'ns', hold: true, level: null, p: null, dist: null, pct: center * w });
+        batches.push({ n: 0, name: '固定持有', share: 1, cond: `择时回测跑输同均值恒定仓位（夏普差 ${rb.sharpe_diff.toFixed(2)}），这一份 ${SLEEVE}% 一直满额持有，不分批`, done: true, idx: x, who: x.name, passed: rb.verdict || 'ns', hold: true, level: null, p: null, dist: null, pct: SLEEVE });
         if (t.invalid) plan.push({ tag: '险', tone: 'warn', who: x.name, cond: `收盘跌破 ${fmt.pt(t.invalid.v)}`, dist: dist(t.invalid.v, x.close), p: tp.invalid,
           act: '只作风险提示，不减仓', why: '回测里这个指数按失效位 / 60 日低点止损同样跑输持有' });
         return;
@@ -192,7 +189,7 @@ const Engine = (SNAP) => {
           { n: 2, name: '加满', share: 0.5, cond: `质量分 ≥ 2/4（当前 ${rs.q}/4${miss.length ? `，未满足：${miss.join('、')}` : ''}）`, done: rs.pos >= 1, lvl: null },
           { n: 3, name: '离场', share: 0, exit: true, cond: `连续 2 日收盘跌破 MA20（今日 MA20 ${fmt.pt(rs.ma20)}${rs.below ? `，已连续 ${rs.below} 日收在其下` : ''}）`, done: false, lvl: { v: rs.need_ma20, p: tp.ma20 } },
         ].forEach(b => batches.push({ ...b, idx: x, who: x.name, passed, level: b.lvl ? b.lvl.v : null, p: b.lvl ? b.lvl.p : null,
-          dist: b.lvl ? dist(b.lvl.v, x.close) : null, pct: center * w * b.share }));
+          dist: b.lvl ? dist(b.lvl.v, x.close) : null, pct: SLEEVE * b.share }));
         if (rs.pos > 0) plan.push({ tag: '险', tone: rs.below ? 'crit' : 'warn', who: x.name, cond: `收盘低于 MA20（明日约 ${fmt.pt(rs.need_ma20)}）${rs.below ? `，已连续 ${rs.below} 日` : ''}`, dist: dist(rs.need_ma20, x.close), p: tp.ma20,
           act: rs.below ? '再收在 MA20 下方即满 2 日：右侧仓位全部离场' : '第 1 日只观察；连续 2 日收在 MA20 下方才离场', why: '回测：科创50 按此离场，最大回撤从 −60% 降到约 −21%' });
         if (rs.pos === 0) plan.push({ tag: '机', tone: 'ok', who: x.name, cond: `确认清单达到 2/3 进入右侧确认（当前 ${k}/3）`, dist: trig[0] ? dist(trig[0].v, x.close) : null, p: trig[0] ? trig[0].p : null,
@@ -208,7 +205,7 @@ const Engine = (SNAP) => {
         { n: 2, name: '确认', share: 0.3, cond: '满足 2 项，进入右侧确认', done: k >= 2 || ['右侧确认', '上升'].includes(s.state), lvl: trig[1] || trig[0] },
         { n: 3, name: '跟随', share: 0.3, cond: `进入上升：收盘站上 MA20（明日需 ≥ ${fmt.pt(need.ma20)}）且 MA20 高于 MA60`, done: s.state === '上升', lvl: { v: need.ma20, p: tp.ma20 } },
       ].forEach(b => batches.push({ ...b, idx: x, who: x.name, passed, level: b.lvl ? b.lvl.v : null, p: b.lvl ? b.lvl.p : null,
-        dist: b.lvl ? dist(b.lvl.v, x.close) : null, pct: center * w * b.share }));
+        dist: b.lvl ? dist(b.lvl.v, x.close) : null, pct: SLEEVE * b.share }));
       if (t.invalid) plan.push({ tag: '险', tone: 'crit', who: x.name, cond: `收盘跌破 ${fmt.pt(t.invalid.v)}`, dist: dist(t.invalid.v, x.close), p: tp.invalid,
         act: `${x.name} 只留核心仓，未执行的批次全部取消`, why: t.invalid.why });
       plan.push({ tag: '机', tone: 'ok', who: x.name, cond: t.confirm[0].ok ? `收盘保持在 MA10（明日 ${fmt.pt(need.ma10)}）上方` : `收盘 ≥ ${fmt.pt(need.ma10)}，量不低于 5 日均量`, dist: dist(need.ma10, x.close), p: tp.ma10,

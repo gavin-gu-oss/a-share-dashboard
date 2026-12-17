@@ -83,8 +83,11 @@ def pe_stats(bars):
     if not r: return None
     last, pe = r[-1]; s5 = years_back(last, 5)
     if len(r) < 750: return dict(asof=last, pe=round(pe, 2), pe_pct_5y=None, pe_pct_all=None, note='样本不足（连续 PE 不足 750 个交易日）')
+    import idxutil as IU      # 2026-12-18a：5 年内有调样口径断点的标出来，分位跨口径，只作参考
+    rc = [(b['date'], float(b['close']), float(b['pe'])) for b in bars if b.get('pe') not in (None, 0) and float(b['pe']) > 0 and b.get('close')]
+    bk = [x for x in IU.pe_breaks([x[0] for x in rc], [x[1] for x in rc], [x[2] for x in rc]) if x['date'] >= s5]
     return dict(asof=last, pe=round(pe, 2), pe_pct_5y=pct_le([x[1] for x in r if x[0] >= s5], pe), pe_pct_all=pct_le([x[1] for x in r], pe),
-                pe_hist_start=r[0][0], source='中证指数 peg')
+                pe_hist_start=r[0][0], source='中证指数 peg', brk=bk[-1] if bk else None)
 
 
 # ---------------- 中国流动性 ----------------

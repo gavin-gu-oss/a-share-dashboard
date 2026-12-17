@@ -116,7 +116,8 @@ def basis(DS, today):
         for y, m in ms:
             b = q.get(f'nf_{p}{y % 100:02d}{m:02d}')
             if not b or len(b) < 8 or not float(b[3] or 0): continue
-            ex = third_friday(y, m); days = (ex - today).days
+            qd = D(b[36]) if len(b) > 36 and re.fullmatch(r'\d{4}-\d{2}-\d{2}', b[36] or '') else today   # 用行情日期算剩余天数（补跑时不偏）
+            ex = third_friday(y, m); days = (ex - qd).days
             F = float(b[3]); bs = F / S - 1
             cs.append(dict(code=f'{p}{y % 100:02d}{m:02d}', expiry=ex.isoformat(), days=days, F=F, basis=round(bs * 100, 3),
                            ann=round(bs * 365 / days * 100, 2) if days >= 10 else None, oi=float(b[6] or 0), date=b[36] if len(b) > 36 else None))
@@ -124,7 +125,8 @@ def basis(DS, today):
         rows.append(dict(p=p, name=nm, spot=S, contracts=cs, ref=ref['code'] if ref else None, ann=ref['ann'] if ref else None))
     if not rows: raise RuntimeError('期货行情为空')
     return dict(asof=today.isoformat(), rows=rows, src='新浪财经 · 中金所股指期货与现货指数行情',
-                note='年化基差 = (期货 ÷ 现货 − 1) × 365 ÷ 距到期天数；取距到期 ≥ 20 天的最近合约；到期日按每月第三个周五计，未考虑节假日顺延')
+                note='年化基差 = (期货 ÷ 现货 − 1) × 365 ÷ 距到期天数（按行情日期算）；取距到期 ≥ 20 天的最近合约；到期日按每月第三个周五计，未考虑节假日顺延'
+                     + ('；4–8 月为分红季，IH / IF 的贴水里含成分股分红，偏负 2–4 个百分点属正常' if today.month in (4, 5, 6, 7, 8) else ''))
 
 
 def turnover(W, today):
@@ -198,19 +200,12 @@ def forecasts(W, DS, today):
 
 
 def earn_of(bars, keep_hist=False):
-    """隐含盈利 = 收盘 ÷ PE（指数点位口径）。只用 PE > 0 的日子；成分调整日会有台阶"""
-    r = [(b['date'], b['close'] / b['pe']) for b in bars if b.get('pe') and float(b['pe']) > 0 and b.get('close')]
+    """隐含盈利 = 收盘 ÷ PE（指数点位口径）。只用 PE > 0 的日子；调样生效日按链接处理（idxutil，与估值模块的涨跌拆解同口径）"""
+    import idxutil as IU
+    r = [(b['date'], float(b['close']), float(b['pe'])) for b in bars if b.get('pe') and float(b['pe']) > 0 and b.get('close')]
     if len(r) < 300: return None
-    ds = [x[0] for x in r]; raw_e = [x[1] for x in r]
-    # 定期调样日（3 / 6 / 9 / 12 月第二个周五的下一交易日）成分换了，隐含盈利会跳台阶：这一天按链接处理（不计变化）
-    rb = set()
-    for y in range(int(ds[0][:4]), int(ds[-1][:4]) + 1):
-        for m in (3, 6, 9, 12):
-            f = [d for wk in _cal.Calendar().monthdatescalendar(y, m) for d in wk if d.weekday() == 4 and d.month == m][1].isoformat()
-            k = bisect.bisect_right(ds, f)
-            if k < len(ds): rb.add(ds[k])
-    es = [raw_e[0]]
-    for i in range(1, len(ds)): es.append(es[-1] * (1 if ds[i] in rb else raw_e[i] / raw_e[i - 1]))
+    ds = [x[0] for x in r]
+    es = IU.chain_earn(ds, [x[1] for x in r], [x[2] for x in r])
     def back(days):
         tgt = (D(ds[-1]) - dt.timedelta(days=days)).isoformat(); i = bisect.bisect_right(ds, tgt) - 1
         return es[i] if i >= 0 else None
@@ -224,6 +219,24 @@ def earn_of(bars, keep_hist=False):
     return o
 
 
+def consensus(W, DS):
+    """2026-12-18a 一致预期存档：科创50、上证50 成分股的机构一致预期 EPS（东方财富 RPT_WEB_RESPREDICT，当天快照）。
+    每天存进 history.json，攒满 30 天后算「上调 / 下调家数比」"""
+    def comp(idx):
+        t = DS.get(f'https://vip.stock.finance.sina.com.cn/corp/go.php/vII_NewestComponent/indexid/{idx}.phtml', enc='gbk')
+        return sorted(set(re.findall(r'\b((?:60|68)\d{4})\b', t)))
+    out = {}
+    for g, idx in (('kc50', '000688'), ('sz50', '000016')):
+        cs = comp(idx)
+        if len(cs) < 30: raise RuntimeError(f'{idx} 成分股不足')
+        flt = '(SECURITY_CODE in (' + ','.join(f'"{c}"' for c in cs) + '))'
+        j = W.get_json(f"{W.EM}&reportName=RPT_WEB_RESPREDICT&sortColumns=SECURITY_CODE&pageSize=200&filter={__import__('urllib.parse').parse.quote(flt)}", 'https://data.eastmoney.com/')
+        rows = ((j.get('result') or {}).get('data')) or []
+        out[g] = {x['SECURITY_CODE']: [x.get('YEAR2'), x.get('EPS2'), x.get('YEAR3'), x.get('EPS3'), x.get('RATING_ORG_NUM')] for x in rows if x.get('EPS3') is not None}
+        if len(out[g]) < 20: raise RuntimeError(f'{idx} 一致预期不足 20 家')
+    return dict(groups=out, src='东方财富数据中心 RPT_WEB_RESPREDICT（机构一致预期 EPS）')
+
+
 def fetch(raw, full, log):
     """在 pipeline.fetch 里调用：取数并把需要的结果放进 raw['pro']（主题 PE 全历史只在这里可用，所以隐含盈利也在这里算）"""
     import websrc as W, datasource as DS
@@ -231,7 +244,7 @@ def fetch(raw, full, log):
     dates = [r[0] for r in raw['sh']]
     P, err = {}, {}
     for k, fn in (('etf', lambda: etf_flows(W, DS, dates)), ('basis', lambda: basis(DS, today)), ('turnover', lambda: turnover(W, today)),
-                  ('cnh', lambda: cnh(DS)), ('margin', lambda: margin(W)), ('fcst', lambda: forecasts(W, DS, today))):
+                  ('cnh', lambda: cnh(DS)), ('margin', lambda: margin(W)), ('fcst', lambda: forecasts(W, DS, today)), ('cons', lambda: consensus(W, DS))):
         try: P[k] = fn()
         except Exception as e: P[k] = None; err[k] = str(e)[:120]; log(f'  {k} 未取到：{str(e)[:120]}')
     E = {}
@@ -298,6 +311,13 @@ def build_flows(P, snap):
         if im and im.get('ann') is not None:
             if im['ann'] <= -12: neg.append(f"IM 年化贴水 {im['ann']:.1f}%，对冲需求偏重")
             elif im['ann'] >= -3: pos.append(f"IM 年化基差 {im['ann']:+.1f}%，贴水很浅")
+    mi = (snap.get('breadth') or {}).get('micro')
+    if mi:
+        out['micro'] = mi
+        if mi['median_pct'] >= 1: pos.append(f"全 A 中位数 {mi['median_pct']:+.2f}%，普涨")
+        elif mi['median_pct'] <= -1: neg.append(f"全 A 中位数 {mi['median_pct']:+.2f}%，普跌")
+        if mi['limit_down'] >= 20 and mi['limit_down'] > mi['limit_up']: neg.append(f"跌停 {mi['limit_down']} 家多于涨停 {mi['limit_up']} 家")
+        elif mi['limit_up'] >= 80 and mi['limit_down'] < 10: pos.append(f"涨停 {mi['limit_up']} 家、跌停 {mi['limit_down']} 家，赚钱效应强")
     s = snap.get('sectors') or {}
     if s.get('crowd'): out['crowd'] = s['crowd']
     if s.get('crowd') and s['crowd']['top5_share'] >= 40: hot.append(f"前 5 个行业占行业成交 {s['crowd']['top5_share']:.0f}%，集中度高")
@@ -308,6 +328,32 @@ def build_flows(P, snap):
     why = f"偏暖 {len(pos)} 项{('（' + '；'.join(pos) + '）') if pos else ''}；偏冷 {len(neg)} 项{('（' + '；'.join(neg) + '）') if neg else ''}；过热信号 {len(hot)} 项{('（' + '；'.join(hot) + '）') if hot else ''}。只作信息，不改仓位。"
     out['judge'] = dict(tone=tone, tag=tag, head=head, why=why)
     return out
+
+
+def revisions(cur, H, today):
+    """一致预期修正：与 ≥ 30 个自然日前的存档比，同一预测年份 EPS 上调 / 下调的家数（变动不到 1% 算持平）"""
+    old = [h for h in H if (h.get('pro') or {}).get('cons') and today and (D(today) - D(h['date'])).days >= 30]
+    days = len([h for h in H if (h.get('pro') or {}).get('cons')]) + 1
+    res = dict(days=days, groups={})
+    if not old:
+        res['status'] = f'积累中：已存 {days} 天，满 30 个自然日后开始比较'; return res
+    base = old[-1]; res['base'] = base['date']
+    for g, nm in (('kc50', '科创50'), ('sz50', '上证50')):
+        a, b = cur.get(g) or {}, ((base['pro']['cons']) or {}).get(g) or {}
+        up = dn = flat = 0
+        for c, v in a.items():
+            w = b.get(c)
+            if not w: continue
+            for yi, ei in ((0, 1), (2, 3)):    # 同一预测年份才比
+                if v[yi] == w[yi] and v[ei] and w[ei]:
+                    ch = v[ei] / w[ei] - 1
+                    if ch > 0.01: up += 1
+                    elif ch < -0.01: dn += 1
+                    else: flat += 1
+                    break
+        res['groups'][g] = dict(name=nm, up=up, down=dn, flat=flat, breadth=round((up - dn) / max(1, up + dn + flat) * 100, 1))
+    res['status'] = 'ok'
+    return res
 
 
 def build_earn(P, FC, S):
@@ -329,6 +375,11 @@ def build_earn(P, FC, S):
     out['themes'] = rows
     f = P.get('fcst')
     if f: out['fcst'] = f
+    cn = P.get('cons')
+    if cn:
+        try: H = json.load(open(os.path.join(ROOT, 'work', 'history_prev.json')))
+        except Exception: H = []
+        out['cons'] = revisions(cn['groups'], H, FC.get('date'))
     pos = [r for r in rows if r['yoy'] is not None and r['yoy'] > 0]
     top10 = [r for r in rows if r['rank'] and r['rank'] <= 10]
     res = [r for r in top10 if r['tag'] == '共振']
@@ -381,6 +432,9 @@ def calendar(today, macro, manual, horizon=45):
         add(nf, '美国非农就业', '惯例为每月第一个周五（美东 8:30）', '惯例', 2)
         if m in (6, 12): add(_next_workday(fr[1] + dt.timedelta(days=3)), '中证 / 上证指数定期调样生效', '6 月、12 月第二个周五的下一交易日', '规则', 1)
         if m in (4, 7): add(dt.date(y, m, 28), '中央政治局会议（经济议题）', '惯例在 4 月、7 月下旬，日期不固定', '惯例', 3)
+        if m == 12:
+            add(dt.date(y, 12, 8), '中央政治局会议（部署明年经济工作）', '惯例在 12 月上旬', '惯例', 3)
+            add(dt.date(y, 12, 12), '中央经济工作会议', '惯例在 12 月中旬，定明年政策基调', '惯例', 3)
         if m == 3: add(dt.date(y, 3, 5), '全国两会开幕', '惯例为 3 月 5 日，政府工作报告定增长目标', '惯例', 3)
         if m == 1: add(dt.date(y, 1, 31), '年度业绩预告披露截止', '符合条件的公司须在 1 月 31 日前预告', '规则', 2)
         if m == 4: add(dt.date(y, 4, 30), '年报与一季报披露截止', '4 月 30 日', '规则', 2)
@@ -394,8 +448,28 @@ def calendar(today, macro, manual, horizon=45):
     return ev
 
 
-def build_policy(P, snap, today):
+def quadrant(cm):
+    """信用 × 货币象限（只描述当前处在哪一格，不给历史胜率：每格独立样本只有个位数）。
+    信用：M1 − M2 剪刀差比 3 个月前收窄（上升）= 信用改善，否则信用收紧。货币：10 年国债收益率 60 个交易日下行 = 货币宽松，否则偏紧"""
+    ms = [x for x in ((cm or {}).get('money_supply') or {}).get('history') or [] if x.get('m1_yoy') is not None and x.get('m2_yoy') is not None]
+    cg = [x for x in ((cm or {}).get('cgb_yield') or {}).get('history') or [] if x.get('y10') is not None]
+    if len(ms) < 4 or len(cg) < 61: return None
+    sc0, sc3 = ms[-1]['m1_yoy'] - ms[-1]['m2_yoy'], ms[-4]['m1_yoy'] - ms[-4]['m2_yoy']
+    dy = (cg[-1]['y10'] - cg[-61]['y10']) * 100
+    credit = '信用改善' if sc0 > sc3 else '信用收紧'; money = '货币宽松' if dy < 0 else '货币偏紧'
+    read = {('信用改善', '货币宽松'): '宽信用 + 宽货币：通常认为对权益最友好',
+            ('信用改善', '货币偏紧'): '宽信用 + 紧货币：通常对应经济回暖、利率上行',
+            ('信用收紧', '货币宽松'): '紧信用 + 宽货币：通常对应流动性充裕但实体融资弱',
+            ('信用收紧', '货币偏紧'): '紧信用 + 紧货币：通常认为对权益最不利'}[(credit, money)]
+    return dict(k=f'{credit} · {money}', credit=credit, money=money, read=read, m1m2=round(sc0, 2), m1m2_3m=round(sc0 - sc3, 2), m_asof=ms[-1]['month'],
+                y10=cg[-1]['y10'], dy10_bp=round(dy), y_asof=cg[-1]['date'],
+                note='信用看 M1 − M2 剪刀差与 3 个月前比；货币看 10 年国债收益率 60 个交易日变化。只描述当前所处格子；「通常认为」是市场惯常说法，本页没有做历史检验，每格样本太少，不给胜率')
+
+
+def build_policy(P, snap, today, cm=None):
     out = {}
+    try: out['quad'] = quadrant(cm)
+    except Exception: out['quad'] = None
     c = P.get('cnh')
     if c:
         h = c['hist']; v = [x[1] for x in h]; last = v[-1]
@@ -416,6 +490,7 @@ def build_policy(P, snap, today):
     if soon:
         parts.append('7 天内重要事件：' + '、'.join(f"{e['d'][5:].replace('-', '/')} {e['k']}" for e in soon[:3]))
         if tone == 'neutral': tone, tag = 'warn', '事件窗口'
+    if out.get('quad'): parts.append(f"宏观象限：{out['quad']['k']}")
     head = parts[0] if parts else '近期无重要事件'
     out['judge'] = dict(tone=tone, tag=tag, head=head, why='；'.join(parts) + '。人民币贬值通常对应外资流出压力，对上证权重股影响大于科创50。日历里「惯例」日期可能差 1–3 天。')
     return out
@@ -471,9 +546,10 @@ def build(raw, snap, FC, L, S, closes):
     P = raw.get('pro') or {}
     today = D(snap['date'])
     out = dict(err=P.get('err') or {})
-    for k, fn in (('flows', lambda: build_flows(P, snap)), ('earn', lambda: build_earn(P, FC, S)), ('policy', lambda: build_policy(P, snap, today))):
+    for k, fn in (('flows', lambda: build_flows(P, snap)), ('earn', lambda: build_earn(P, FC, S)), ('policy', lambda: build_policy(P, snap, today, (raw.get('val') or {}).get('cn_macro')))):
         try: out[k] = fn()
         except Exception as e: out[k] = None; out['err'][k] = f'整理失败：{str(e)[:100]}'
+    if P.get('cons'): out['cons_raw'] = P['cons']['groups']     # 只用于存档（history.json），不进页面
     try: out['weekly'] = weekly(snap['date'], L, closes, out.get('flows') or {}, out.get('policy') or {}, out.get('earn') or {})
     except Exception as e: out['weekly'] = None; out['err']['weekly'] = str(e)[:100]
     return out
@@ -488,5 +564,8 @@ def slim(pro):
     if f.get('turnover'): o['turnover'] = {k: f['turnover'].get(k) for k in ('asof', 'last', 'pct1y')}
     if f.get('basis'): o['basis'] = {r['p']: dict(ref=r['ref'], ann=r['ann']) for r in f['basis']['rows']}
     if f.get('crowd'): o['crowd'] = f['crowd'].get('top5_share')
+    if f.get('micro'): o['micro'] = {k: f['micro'].get(k) for k in ('median_pct', 'limit_up', 'limit_down', 'big_up', 'big_down', 'top5pct_amt_share')}
     if p.get('cnh'): o['cnh'] = p['cnh']['last']
+    if (pro or {}).get('cons_raw'): o['cons'] = pro['cons_raw']
+    if p.get('quad'): o['quad'] = p['quad'].get('k')
     return o

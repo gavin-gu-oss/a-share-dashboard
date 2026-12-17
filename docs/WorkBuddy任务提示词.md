@@ -1,7 +1,7 @@
 # WorkBuddy 任务提示词 · A 股决策台（Workbuddy 版）
 
 > 这份文件是**完整、独立**的执行说明，不依赖任何对话上下文。WorkBuddy 在任何对话里收到「按 docs/WorkBuddy任务提示词.md 执行」时，以本文件为准。
-> 代码包版本：**2026-12-17c**；服务壳：srv-1.2。更新：2026-12-18 Gavin Gu（存档改在独立克隆里做；代码升级前备份台账；GitHub 连接器由仓库主人在 App 里授权）。
+> 代码包版本：**2026-12-18a**；服务壳：srv-1.2。更新：2026-12-18 Gavin Gu（存档改在独立克隆里做；代码升级前备份台账；GitHub 连接器由仓库主人在 App 里授权）。
 
 ---
 
@@ -23,7 +23,7 @@
    - startCmd=`HK_READY_AT=19:15 REBUILD_TOKEN=<REBUILD_TOKEN> KEEPALIVE_URL='<站点地址>/api/health?sharecode=<sharecode>' python3 app.py`
 5. 首次重建：在服务所在的运行环境里调本机 `POST http://127.0.0.1:<PORT>/api/rebuild?force=1`（PORT 为服务端口，实测 8000），请求头 `X-Token: <REBUILD_TOKEN>`。平台网关会去掉 X-Token 头和 token 参数，从外网域名调用一律 401，不要再试。之后每 60 秒查 `/api/version`，直到不是 building（约 4 分钟，最多等 15 分钟）。
 6. 验收（逐项写实测值）：
-   - ① `/api/version`：`codeVersion=2026-12-17c`、`server=srv-1.2`、`edition=Workbuddy 版`
+   - ① `/api/version`：`codeVersion=2026-12-18a`、`server=srv-1.2`、`edition=Workbuddy 版`
    - ② `status=ready`，`dataDate` = 最近交易日
    - ③ 台账条数不少于：idx 114、theme 40、manual 2、stance 36、history 19
    - ④ summary 除「代码版本」一行外，与 Claude 版同一天逐行一致（2026-12-16 应为：今日立场「横盘，顺势持有」；上证、科创50 均「右侧确认 2/3」；末尾多一行「复盘（近 1 月）：…」）
@@ -48,6 +48,7 @@
 ## 边界
 - `workbuddy/pipeline/`、`workbuddy/app.py` 一律不改；报错原样上报，不换数据源，不自行改代码。
 - 仓库里除 `archive/workbuddy/` 外的文件都不改。
+- 「盘面解读」（`narrate.py`）只在 Claude 版用，Workbuddy 版不运行它；页面上没有这一块是正常的。
 - 不附加投资建议。
 
 ## 完成部署后的回复（中文 15–20 行）

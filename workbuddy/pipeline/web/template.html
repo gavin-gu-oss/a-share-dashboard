@@ -790,6 +790,10 @@ table.ptab.collapsed tr.xrow { display: none; }
 .stackbar { height: 12px; background: var(--sunk); border-radius: 4px; display: flex; gap: 2px; overflow: hidden; margin-top: 6px; }
 .stackbar i { display: block; height: 100%; background: var(--accent); }
 .kvline { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; font-size: 13px; }
+.quad { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.quad div { background: var(--sunk); border-radius: 10px; padding: 10px; font-size: 12.5px; color: var(--muted); }
+.quad div.on { background: var(--accent); color: #fff; }
+.narr li { margin: 4px 0; line-height: 1.6; }
 ol.wklines { margin: 12px 0 10px; padding-left: 20px; display: grid; gap: 6px; font-size: 13.5px; line-height: 1.6; }
 </style>
 
@@ -825,5 +829,6 @@ ol.wklines { margin: 12px 0 10px; padding-left: 20px; display: grid; gap: 6px; f
 <script>/*REVIEW2*/</script>
 <script>/*VALUATION*/</script>
 <script>/*SCORECARD*/</script>
+<script>/*NARR*/</script>
 <script>/*PRO*/</script>
 <script>/*APP*/</script>

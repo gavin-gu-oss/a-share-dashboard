@@ -236,9 +236,9 @@
   }
   function scoreJudge() {
     const P = R.position, top = [...R.rSH.parts.map(p => ({ ...p, who: '上证' })), ...R.rKC.parts.map(p => ({ ...p, who: '科创50' }))].sort((a, b) => b.v - a.v)[0];
-    const j = R.risk >= 70 ? { tone: 'crit', tag: '风险高', head: `风险高：仓位上限压到 ${P.cap}%` } : R.risk >= 55 ? { tone: 'warn', tag: '风险偏高', head: `风险偏高：仓位上限 ${P.cap}%` }
-      : R.risk >= 40 ? { tone: 'neutral', tag: '风险中', head: P.center < P.cap ? `风险中等：上限 ${P.cap}% 不构成约束，仓位由阶段决定` : `风险中等：仓位被上限 ${P.cap}% 封顶` } : { tone: 'up', tag: '风险低', head: '风险低：仓位由阶段决定' };
-    j.why = `综合风险分 ${r0(R.risk)}（上证 ${r0(R.rSH.score)}、科创50 ${r0(R.rKC.score)}、外围 ${r0(R.ext.score)}），最高的分项是${top.who}「${top.k}」${r0(top.v)}；目标权益仓位 ${r0(P.lo)}–${r0(P.hi)}%。风险分权重是经验值，未经检验。`;
+    const j = R.risk >= 70 ? { tone: 'crit', tag: '风险高', head: '风险高：只报警，仓位按右侧规则不变' } : R.risk >= 55 ? { tone: 'warn', tag: '风险偏高', head: '风险偏高：只报警，仓位按右侧规则不变' }
+      : R.risk >= 40 ? { tone: 'neutral', tag: '风险中', head: '风险中等：仓位由右侧规则决定' } : { tone: 'up', tag: '风险低', head: '风险低：仓位由右侧规则决定' };
+    j.why = `综合风险分 ${r0(R.risk)}（上证 ${r0(R.rSH.score)}、科创50 ${r0(R.rKC.score)}、外围 ${r0(R.ext.score)}），最高的分项是${top.who}「${top.k}」${r0(top.v)}；目标权益仓位 ${r0(P.center)}%。风险分权重是经验值，未经检验，所以只报警、不改仓位。`;
     return j;
   }
   function srcJudge() {
@@ -253,7 +253,7 @@
     const grp = tn => items.filter(([, , j]) => j.tone === tn).map(([n]) => n);
     const up = grp('up'), dn = [...grp('down'), ...grp('crit')], wn = [...grp('warn'), ...grp('neutral')];
     const why = `偏多 ${up.length} 项${up.length ? `（${up.join('、')}）` : ''}；偏空 ${dn.length} 项${dn.length ? `（${dn.join('、')}）` : ''}；谨慎或中性 ${wn.length} 项${wn.length ? `（${wn.join('、')}）` : ''}。`
-      + `${up.length > dn.length && toneOf !== 'up' ? '资金和情绪先回暖，但趋势与结构还没确认，按纪律不追。' : dn.length > up.length ? '偏空的模块占多数，以控制风险为先。' : ''}目标权益仓位 ${r0(R.position.lo)}–${r0(R.position.hi)}%，具体触发价见「今日决策」。`;
+      + `${up.length > dn.length && toneOf !== 'up' ? '资金和情绪先回暖，但趋势与结构还没确认，按纪律不追。' : dn.length > up.length ? '偏空的模块占多数，以控制风险为先。' : ''}目标权益仓位 ${r0(R.position.center)}%，具体触发价见「今日决策」。`;
     return `<section class="panel" data-nav="结论"><div class="ph"><h2>今日复盘结论</h2><span class="sub">每个模块按固定规则给出判断，点一行跳到对应模块</span></div>
       ${V.jd({ tone: toneOf, tag: '综合', head: R.stance.t, why }, true)}
       <div class="vgrid">${items.map(([n, nav, j]) => `<button class="vrow" data-goto="${nav}">${V.jtag(j)}<span class="vm">${n}</span><span class="vh">${j.head}</span></button>`).join('')}</div>
@@ -349,7 +349,7 @@
           <p><b>抛售高潮</b>：前一日收盘在 MA20 下方，当日创 60 日新低，收盘较新低收回至少 1 个 ATR，收在全天振幅 60% 以上，量 ≥ 1.2 × 前 5 日均量。<b>放量破位 / 突破</b>：收盘创 20 日新低 / 新高，收在振幅后 25% / 前 25%，量 ≥ 1.3 倍，涨跌幅超过 1 个 ATR。<b>背离</b>：价格创 15–120 日新低（新高），DIF 没有同步。</p>
           <p><b>汇聚价位</b>：日线 MA5/10/20/60、布林上下轨、60 分钟 MA20/60 与布林、当前波段 0.382/0.5/0.618 回撤、近 250 日波段高低点（ZigZag，阈值 3 × ATR%）、一年高低点、今开昨收、百点整数关口；相距 0.3 个 ATR 以内的合并成一档，强度按依据加权求和。</p>
           <p><b>趋势分</b>（原「状态分」，只作参考；阶段和仓位由结构层决定）= 50 + 价格 vs MA20（±8）+ MA20 vs MA60（±7）+ 均线排列（±5）+ 20 日动量（σ × 6，±15）+ 涨跌宽度（±10）+ 量价（±5）。<b>风险分</b> = 0.9 ×（上证 55% + 科创50 45%）+ 0.1 × 外围；各项权重与阈值是经验值，尚未用历史数据检验。</p>
-          <p><b>仓位</b> = 估值底仓（暂取中性 30%）+ 阶段调整（上升 +20、右侧确认 +10、震荡 0、止跌待确认 −5、超跌 −5、下跌 −10，按权益内权重加权），再按风险分封顶。右侧三层（2026-12-17b，择时模式的指数）：三选二进入右侧确认先上半仓；质量分 4 项（5 日均量 > 20 日均量、站上 MA20 且 MA20 上拐、DIF > 0、布林带宽扩张）满足 ≥ 2 项加满；连续 2 日收盘跌破 MA20 全部离场。择时模式的指数，阶段调整改按右侧仓位：满仓 +20、半仓 +10、空仓按阶段且不为正。固定持有的指数不参与。</p>
+          <p><b>仓位</b>（2026-12-18a 方案 A）= 上证一份 50% + 科创50 一份 50%。固定持有的一份始终满额；择时的一份按右侧三层 0 / 半仓 / 满仓。风险分只报警，不再封顶（权重未经检验）。回测 2020-11 至 2026-12（价格指数，仓位变动扣 0.1%）：平均仓位 67%，年化 +7.8%，最大回撤 −20.6%；固定 75% 为 +1.0% / −34.4%。右侧三层（2026-12-17b，择时模式的指数）：三选二进入右侧确认先上半仓；质量分 4 项（5 日均量 > 20 日均量、站上 MA20 且 MA20 上拐、DIF > 0、布林带宽扩张）满足 ≥ 2 项加满；连续 2 日收盘跌破 MA20 全部离场。择时模式的指数，阶段调整改按右侧仓位：满仓 +20、半仓 +10、空仓按阶段且不为正。固定持有的指数不参与。</p>
           <p><b>量比</b> 全站只用一个口径：5 日均量 ÷ 60 日均量。</p>
         </div>
         <div style="min-width:0"><div class="scroll-x"><table style="table-layout:fixed"><colgroup><col style="width:30%"><col style="width:42%"><col style="width:28%"></colgroup><thead><tr><th>来源</th><th>用途</th><th>状态</th></tr></thead><tbody>

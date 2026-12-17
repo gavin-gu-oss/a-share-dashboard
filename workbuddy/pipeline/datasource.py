@@ -48,6 +48,26 @@ def breadth_of(rows):
     return dict(advancers=adv, decliners=dec, unchanged=unch, breadth_total=adv + dec + unch)
 
 # ---------- 技术指标（与原监测站同口径） ----------
+def micro(rows):
+    """2026-12-18a 全 A 微观情绪（与涨跌家数同一批新浪逐只行情，零额外请求）：中位数涨跌幅、涨停 / 跌停家数、大涨 / 大跌（±5%）家数、
+    成交额前 5% 个股占全部成交额之比（头部集中度）。涨跌停按昨收 ×（1 ± 幅度）四舍五入到分判断：科创板 / 创业板 20%，ST 5%，其余 10%；N / C 开头的新股不计"""
+    ch, up, dn, amt = [], 0, 0, []
+    for r in rows:
+        try: px, pc = float(r.get('trade') or 0), float(r.get('settlement') or 0)
+        except ValueError: continue
+        if px <= 0 or pc <= 0: continue
+        ch.append(px / pc - 1); amt.append(float(r.get('amount') or 0))
+        nm, sym = r.get('name') or '', r.get('symbol') or ''
+        if nm[:1] in ('N', 'C'): continue
+        lim = 0.05 if 'ST' in nm else 0.20 if sym.startswith(('sh688', 'sh689', 'sz300', 'sz301')) else 0.10
+        if px >= round(pc * (1 + lim) + 1e-9, 2) - 0.001: up += 1
+        elif px <= round(pc * (1 - lim) + 1e-9, 2) + 0.001: dn += 1
+    if not ch: return None
+    a = sorted(amt, reverse=True); k = max(1, len(a) // 20)
+    return dict(n=len(ch), median_pct=round(float(np.median(ch)) * 100, 2), limit_up=up, limit_down=dn,
+                big_up=sum(x >= 0.05 for x in ch), big_down=sum(x <= -0.05 for x in ch), top5pct_amt_share=round(sum(a[:k]) / sum(a) * 100, 1) if sum(a) else None)
+
+
 def sma_cn(x, n, m=1):
     y = np.empty(len(x)); y[0] = x[0]
     for i in range(1, len(x)): y[i] = (m * x[i] + (n - m) * y[i - 1]) / n
@@ -279,11 +299,11 @@ def fetch_all(today):
     q = hq([x[1] for x in IDX])
     snap = dict(order=[x[0] for x in IDX], idx={}, k={})
     hist = {'000001': raw['sh'], '000688': raw['kc'], '399006': raw['cyb'], **raw['k_extra']}
-    bre = {}
+    bre, nodes = {}, {}
     for code, sym, name, board, tier, scope, node in IDX:
         a = q[sym]; last, prev = float(a[3]), float(a[2])
         if node:
-            bre[code] = breadth_of(node_all(node))
+            nodes[code] = node_all(node); bre[code] = breadth_of(nodes[code])
         else:
             cq = hq(['sh' + c for c in kc50_codes()])
             ch = [float(v[3]) / float(v[2]) - 1 for v in cq.values() if len(v) > 3 and float(v[3] or 0) > 0 and float(v[2] or 0) > 0]
@@ -299,6 +319,8 @@ def fetch_all(today):
     snap['breadth'] = dict(shanghai=dict(sh_b, scope='沪市全部 A 股'), shenzhen=dict(sz_b, scope='深市全部 A 股'),
                            total=dict(advancers=sh_b['advancers'] + sz_b['advancers'], decliners=sh_b['decliners'] + sz_b['decliners'], unchanged=sh_b['unchanged'] + sz_b['unchanged']),
                            note='涨跌家数按新浪节点逐只统计，剔除停牌；沪市含科创板，深市含创业板')
+    try: snap['breadth']['micro'] = micro(nodes.get('000001', []) + nodes.get('399001', []))
+    except Exception as e: print('  微观情绪未算出：', e)
     try:
         snap['sectors'] = sector_flows(); SRC.append(dict(source='新浪财经 · 板块资金', used_for='行业与概念资金流', status='ok'))
     except Exception as e:

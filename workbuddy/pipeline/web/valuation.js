@@ -30,10 +30,11 @@ const VAL = (() => {
     if (!has) return null;
     const xs = ORDER.map(c => D.idx[c]), avg = xs.reduce((a, v) => a + v.pct.y5, 0) / xs.length;
     const [k, tone] = zoneOf(avg);
-    const head = `估值${k}：${xs.map(v => `${v.name.replace('指数', '')} ${p0(v.pct.y5)}`).join('、')} 分位（5 年）`;
+    const head = `估值${k}：${xs.map(v => `${v.name.replace('指数', '')} ${p0(v.pct.y5)}${v.brk ? '*' : ''}`).join('、')} 分位（5 年）${xs.some(v => v.brk) ? '；* 调样口径断点，只作参考' : ''}`;
     const er = xs.map(v => v.erp ? `${v.name}股债利差 ${f2(v.erp.now)}%（近 ${Math.round(v.erp.n / 240 * 10) / 10} 年 ${p0(v.erp.pct)} 分位）` : null).filter(Boolean);
     const why = xs.map(v => `${v.name} PE ${f2(v.pe)}，5 年分位 ${p0(v.pct.y5)}、全历史 ${p0(v.pct.all)}`).join('；') + '。'
       + (er.length ? er.join('；') + '，利差越高股票相对债券越便宜。' : '')
+      + xs.filter(v => v.brk).map(v => `${v.name} ${md(v.brk.date)} 调样后 PE 从 ${f2(v.brk.pe0)} 变为 ${f2(v.brk.pe1)}，前后成分不同，分位跨口径。`).join('')
       + '估值只决定中长期的赔率，对 1 周到 1 月的涨跌几乎没有解释力，不进风险分、不改仓位。';
     return { tone, tag: `估值${k}`, head, why };
   }
@@ -47,6 +48,7 @@ const VAL = (() => {
     return `<div class="vcard">
       <div class="h4row"><h3 class="vname">${v.name}</h3><span style="margin-left:0" class="chip ${{ up: 'ok', neutral: 'neutral', warn: 'warn', down: 'crit' }[v.zone.tone]}">${v.zone.k}</span><span class="faint right" style="font-size:12px">中证 PE · ${md(v.asof)}</span></div>
       <div class="vbig"><span class="num">${f2(v.pe)}</span><small>倍 PE</small></div>
+      ${v.brk ? `<p class="note" style="margin:4px 0 6px;color:var(--warn)">口径断点：${md(v.brk.date)} 调样后 PE 从 ${f2(v.brk.pe0)} 变为 ${f2(v.brk.pe1)}（价格几乎没动，隐含盈利 ${v.brk.jump > 0 ? '+' : ''}${Math.round(v.brk.jump * 100)}%）。分位是新旧成分混在一起比，「${v.zone.k}」只作参考。</p>` : ''}
       ${thermo(v)}
       ${pewHTML(v.code)}
       <div class="facts f3 vf">
@@ -209,7 +211,7 @@ const VAL = (() => {
     const t = has && D.tv && D.tv[k];
     if (!t || t.p5 == null) return '<td class="n faint">—</td>';
     const [z, tone] = zoneOf(t.p5);
-    return `<td class="n" title="${t.approx ? '近似：用同主题的' : ''}${t.name}（${t.index}）PE ${f2(t.pe)}，5 年分位 ${p0(t.p5)}，全历史 ${p0(t.pall)}"><span class="chip ${{ up: 'ok', neutral: 'neutral', warn: 'warn', down: 'crit' }[tone]}" style="padding:0 7px">${t.approx ? '≈' : ''}${p0(t.p5)}</span></td>`;
+    return `<td class="n" title="${t.approx ? '近似：用同主题的' : ''}${t.name}（${t.index}）PE ${f2(t.pe)}，5 年分位 ${p0(t.p5)}，全历史 ${p0(t.pall)}${t.brk ? `；${t.brk.date} 调样口径断点（PE ${f2(t.brk.pe0)} → ${f2(t.brk.pe1)}），分位只作参考` : ''}"><span class="chip ${{ up: 'ok', neutral: 'neutral', warn: 'warn', down: 'crit' }[tone]}" style="padding:0 7px">${t.approx ? '≈' : ''}${p0(t.p5)}${t.brk ? '*' : ''}</span></td>`;
   }
   const themeHead = () => has && D.tv ? '<th class="n" title="对应中证主题指数的 PE 近 5 年分位：绿 = 便宜，红 = 贵">估值分位</th>' : '';
 

@@ -4,6 +4,7 @@
 PE 为中证指数官网 peg 口径；暂无 PB，若以后 valuation 带 pb / pb_pct_5y，会原样透传到页面。"""
 import datetime as dt
 import numpy as np
+import idxutil as IU
 
 NAMES = {'000001': '上证指数', '000688': '科创50'}
 ZONES = [(20, '低估', 'up'), (40, '偏低', 'up'), (60, '中性', 'neutral'), (80, '偏高', 'warn'), (101, '高估', 'down')]
@@ -39,13 +40,15 @@ def one_index(code, bars, site, cgb):
     levels = [dict(k=f'5 年 {k}% 分位', pe=round(v, 2), px=round(float(eps * v), 2), dist=round(v / pe - 1, 4)) for k, v in sorted(q.items())]
     levels += [dict(k='5 年最低', pe=round(float(w5.min()), 2), px=round(float(eps * w5.min()), 2), dist=round(float(w5.min()) / pe - 1, 4)),
                dict(k='5 年最高', pe=round(float(w5.max()), 2), px=round(float(eps * w5.max()), 2), dist=round(float(w5.max()) / pe - 1, 4))]
-    # 涨跌拆解：ln(价格) = ln(PE) + ln(隐含盈利)
-    E = C / PE
+    # 涨跌拆解：ln(价格) = ln(PE) + ln(隐含盈利)。2026-12-18a 起隐含盈利在调样生效日按链接处理（与盈利模块同口径），
+    # 估值部分 = 价格涨跌 − 盈利部分，保证两项相加仍等于价格涨跌
+    E = np.array(IU.chain_earn(D, list(C), list(PE)))
     dec = {}
     for H in (20, 60, 250):
         if len(C) > H:
-            dec[str(H)] = dict(ret=round(float(C[-1] / C[-1 - H] - 1), 4), pe=round(float(np.log(PE[-1] / PE[-1 - H])), 4), eps=round(float(np.log(E[-1] / E[-1 - H])), 4),
-                               pe0=round(float(PE[-1 - H]), 2), d0=D[-1 - H])
+            lr, le = float(np.log(C[-1] / C[-1 - H])), float(np.log(E[-1] / E[-1 - H]))
+            dec[str(H)] = dict(ret=round(float(C[-1] / C[-1 - H] - 1), 4), pe=round(lr - le, 4), eps=round(le, 4), pe0=round(float(PE[-1 - H]), 2), d0=D[-1 - H])
+    brks = [b for b in IU.pe_breaks(D, list(C), list(PE)) if b['date'] >= years_back(last, 5)]
     # 滚动 5 年分位（不足 500 个样本不算），用于走势图和历史检验
     roll = np.full(len(PE), np.nan)
     start5 = [years_back(d, 5) for d in D]
@@ -82,7 +85,7 @@ def one_index(code, bars, site, cgb):
     series = [[D[i], round(float(C[i]), 2), round(float(PE[i]), 2)] for i in range(len(D))]
     out = dict(code=code, name=NAMES[code], asof=last, pe=round(float(pe), 2), eps=round(float(eps), 3), close=round(float(close), 2), pct={k: round(v, 1) for k, v in pct.items()},
                zone=zone(pct['y5']), hist_start=D[0], n=len(D), band={str(k): round(v, 2) for k, v in q.items()}, levels=levels, decomp=dec,
-               eps_yoy=dec.get('250', {}).get('eps'), fwd=fwd, erp=erp, series=series, pe_min5=round(float(w5.min()), 2), pe_max5=round(float(w5.max()), 2))
+               eps_yoy=dec.get('250', {}).get('eps'), brk=brks[-1] if brks else None, fwd=fwd, erp=erp, series=series, pe_min5=round(float(w5.min()), 2), pe_max5=round(float(w5.max()), 2))
     if site:
         out['site'] = {k: site.get(k) for k in ('pe', 'pe_pct_5y', 'pe_pct_all', 'pb', 'pb_pct_5y', 'pb_pct_all', 'dy', 'pe_static', 'asof') if site.get(k) is not None}
     return out
@@ -141,5 +144,5 @@ def build(rv):
     idx = {c: one_index(c, rv['bars'][c], site.get(c), cgb) for c in ('000001', '000688') if rv['bars'].get(c)}
     idx = {c: v for c, v in idx.items() if v}
     if not idx: return None
-    return dict(asof=max(v['asof'] for v in idx.values()), idx=idx, liq=liquidity(rv.get('cn_macro')), themes=themes(rv.get('valuation'), rv.get('theme_list')), themes_idx={c: dict(pe=v.get('pe'), p5=v.get('pe_pct_5y'), pall=v.get('pe_pct_all'), note=v.get('note')) for c, v in ((rv.get('valuation') or {}).get('themes') or {}).items()},
+    return dict(asof=max(v['asof'] for v in idx.values()), idx=idx, liq=liquidity(rv.get('cn_macro')), themes=themes(rv.get('valuation'), rv.get('theme_list')), themes_idx={c: dict(pe=v.get('pe'), p5=v.get('pe_pct_5y'), pall=v.get('pe_pct_all'), note=v.get('note'), brk=v.get('brk')) for c, v in ((rv.get('valuation') or {}).get('themes') or {}).items()},
                 src=(rv.get('valuation') or {}).get('source'), method=(rv.get('valuation') or {}).get('method'))

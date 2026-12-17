@@ -349,6 +349,12 @@ def ledger_update(FC, cal, S, prev_path, T=None):
         if i + 1 >= len(cal): continue
         rv = SG.review(e, {c: float(S[c]['c'][i + 1]) for c in e['ref']})
         e.update(status='已结算', due=cal[i + 1], **rv)
+    for e in L['stance']:      # 2026-12-18a：另按 5 个交易日的路径检验一次（v5），补算历史条目
+        if e.get('v5') or e['date'] not in ci or not e.get('ref'): continue
+        i = ci[e['date']]
+        if i + 5 >= len(cal): continue
+        r5 = SG.review5(e, {c: [float(x) for x in S[c]['c'][i + 1:i + 6]] for c in e['ref']})
+        if r5: e.update(due5=cal[i + 5], **r5)
     # 右侧三层实盘跟踪（2026-12-17b 起）：每天记当日收盘的右侧仓位，第 t+1 天收盘成交，结算 t+1 → t+2 的收益（与回测同一口径）
     L.setdefault('rside', [])
     rk = {(e['date'], e['code']) for e in L['rside']}
@@ -464,7 +470,7 @@ def build_page(snap, FC, T):
     eng = js('engine.js').replace("if (typeof module !== 'undefined') module.exports = { Engine, fmt };", '')
     out = (t.replace('/*FC*/', 'const FC = ' + dump(FC) + ';').replace('/*TECH*/', 'const TECH = ' + dump(T) + ';').replace('/*FORECAST*/', js('forecast.js')).replace('/*VIZ*/', js('viz.js'))
             .replace('/*DECISION*/', js('decision.js')).replace('/*REVIEW2*/', js('review2.js')).replace('/*SNAP*/', 'const SNAP = ' + dump(snap) + ';')
-            .replace('/*ENGINE*/', eng).replace('/*VALUATION*/', js('valuation.js')).replace('/*SCORECARD*/', js('scorecard.js')).replace('/*PRO*/', js('pro.js')).replace('/*APP*/', js('app.js')))
+            .replace('/*ENGINE*/', eng).replace('/*VALUATION*/', js('valuation.js')).replace('/*SCORECARD*/', js('scorecard.js')).replace('/*NARR*/', 'const NARR = null;').replace('/*PRO*/', js('pro.js')).replace('/*APP*/', js('app.js')))
     open(os.path.join(OUT, 'hk-dashboard.html'), 'w').write(out)
     return len(out)
 
@@ -533,6 +539,7 @@ def main():
     try: FC['pro'] = PRO.build(raw, snap, FC, L, S, closes)
     except Exception as e: FC['pro'] = None; log('  补短板模块整理失败（不影响其余模块）：', e)
     FC['history'] = history_update(snap, os.path.join(WORK, 'history_prev.json'), PRO.slim(FC.get('pro')))
+    if FC.get('pro'): FC['pro'].pop('cons_raw', None)
     n = build_page(snap, FC, T)
     st = [e for e in L['idx'] if e['status'] == '已结算']
     log(f'✓ 完成：页面 {n/1024:.0f} KB；台账 {len(L["idx"])} 条指数预测，已结算 {len(st)} 条' + (f'，80% 区间命中 {np.mean([e["hit80"] for e in st]):.0%}' if st else ''))
@@ -552,12 +559,17 @@ def main():
         miss = '、'.join(i['k'] for i in rs['items'] if not i['ok'])
         rsl.append(f"{T['idx'][c]['name']} {'固定持有（右侧仅提示）' if (md_ or {}).get(c, {}).get('mode') == 'hold' else '右侧' + rs['label']}，质量分 {rs['q']}/4" + (f"（缺 {miss}）" if miss else '') + f"，离场线 MA20 {rs['ma20']:.0f}" + (f"，已连续 {rs['below']} 日收在其下" if rs['below'] else ''))
     if rsl: summ.append('右侧：' + '；'.join(rsl))
+    # 2026-12-18a 仓位方案 A（与页面 engine.js 同一口径）：上证一份 50% + 科创50 一份 50%；固定持有 = 满额，择时 = 右侧三层仓位；风险分只报警
+    sl = {c: (1.0 if (md_ or {}).get(c, {}).get('mode') == 'hold' else (T['idx'][c].get('rside') or {}).get('pos')) for c in ('000001', '000688')}
+    if all(v is not None for v in sl.values()):
+        lab = lambda c: '固定持有' if (md_ or {}).get(c, {}).get('mode') == 'hold' else '右侧' + {0: '空仓', 0.5: '半仓', 1.0: '满仓'}.get(sl[c], str(sl[c]))
+        summ.append(f"目标权益仓位：{50 * sl['000001'] + 50 * sl['000688']:.0f}%（上证一份 {50 * sl['000001']:.0f}% {lab('000001')}；科创50 一份 {50 * sl['000688']:.0f}% {lab('000688')}；风险分只报警）")
     summ.append('阶段：' + '；'.join(f"{T['idx'][c]['name']} {T['idx'][c]['stage']['k']}（确认 {T['idx'][c]['nconf']}/3" + (f"，失效位 {T['idx'][c]['invalid']['v']:.0f}" if T['idx'][c].get('invalid') else '') + '）' for c in ('000001', '000688')))
-    for H, hn in (('5', '1 周'), ('20', '1 月')):
-        sc = FC['themes3']['h'][H]['score']; nm = FC['themes']['names']
-        summ.append(f"主线 {hn} 前 5：{'、'.join(nm[k] for k in sorted(range(len(sc)), key=lambda k: -(sc[k] if sc[k] is not None else -1))[:5])}（按动量强度，{sum(x is not None for x in sc)} 个中证主题指数排名）")
+    # 2026-12-18a：1 周、1 月用的是同一个动量排序（0.2×5 日 + 0.4×20 日 + 0.4×60 日），合并成一行；台账仍按两个期限分别检验
+    sc = FC['themes3']['h']['5']['score']; nm = FC['themes']['names']
+    summ.append(f"主线前 5：{'、'.join(nm[k] for k in sorted(range(len(sc)), key=lambda k: -(sc[k] if sc[k] is not None else -1))[:5])}（按动量强度，{sum(x is not None for x in sc)} 个中证主题指数排名；1 周、1 月同一排序，分别检验）")
     if FC.get('val'):
-        summ.append('估值：' + '；'.join(f"{v['name']} PE {v['pe']}（5 年 {v['pct']['y5']:.0f}% 分位，{v['zone']['k']}）" for v in FC['val']['idx'].values()))
+        summ.append('估值：' + '；'.join(f"{v['name']} PE {v['pe']}（5 年 {v['pct']['y5']:.0f}% 分位，{v['zone']['k']}" + (f"；{v['brk']['date'][5:]} 调样 PE {v['brk']['pe0']:.1f}→{v['brk']['pe1']:.1f}，分位跨口径只作参考" if v.get('brk') else '') + '）' for v in FC['val']['idx'].values()))
     else: summ.append('估值：本次未取到（中证官网 PE 不可用），页面估值模块隐藏')
     if st: summ.append(f"台账：已结算 {len(st)} 条，80% 区间命中 {np.mean([e['hit80'] for e in st]):.0%}")
     stl = L.get('stance', [])
@@ -565,6 +577,8 @@ def main():
     rv = [e for e in stl if e['status'] == '已结算']
     live = [e for e in rv if e.get('src') != '按新规则回算']
     if live: summ.append(f"立场复盘（只计当日生成的 {len(live)} 次）：对 {sum(e['verdict'] == '对' for e in live)} · 错 {sum(e['verdict'] == '错' for e in live)} · 中性 {sum(e['verdict'] == '中性' for e in live)}；回算 {len(rv) - len(live)} 次不计入")
+    l5 = [e for e in stl if e.get('v5') and e.get('src') != '按新规则回算']
+    if l5: summ.append(f"立场 5 日检验（只计当日生成的 {len(l5)} 次）：对 {sum(e['v5'] == '对' for e in l5)} · 错 {sum(e['v5'] == '错' for e in l5)} · 中性 {sum(e['v5'] == '中性' for e in l5)}（±1.5 倍 ATR）")
     summ.append(review.summary_line(FC['scorecard']))
     pr = FC.get('pro') or {}
     for k, nm in (('flows', '资金与情绪'), ('earn', '盈利'), ('policy', '政策与汇率')):
@@ -578,6 +592,15 @@ def main():
     summ.append(f"代码版本：{FC.get('code_ver') or '未标注'}（{EDITION}）")
     summ.append(f"资金口径：新浪板块资金（流入 − 流出）；主题指数与 PE：中证指数官网；资金面存档 {FC['history']['days']} 天")
     json.dump(dict(date=snap['date'], summary=summ, log=LOG), open(os.path.join(OUT, 'run_report.json'), 'w'), ensure_ascii=False, indent=1)
+    # 2026-12-18a：给 AI 盘面解读用的输入（只在 Claude 版的定时任务里用 narrate.py 注入页面；不进 summary、台账和存档）
+    pr = FC.get('pro') or {}; fl = pr.get('flows') or {}; ea = pr.get('earn') or {}
+    json.dump(dict(date=snap['date'], summary=summ, judges={k: (pr.get(k) or {}).get('judge') for k in ('flows', 'earn', 'policy')},
+                   micro=fl.get('micro'), etf=[{k: g.get(k) for k in ('name', 'd1', 'd5', 'd20')} for g in ((fl.get('etf') or {}).get('groups') or [])],
+                   basis={r['p']: r['ann'] for r in ((fl.get('basis') or {}).get('rows') or [])}, crowd=fl.get('crowd'),
+                   themes=[{k: r.get(k) for k in ('name', 'rank', 'yoy', 'tag')} for r in (ea.get('themes') or []) if r.get('rank') and r['rank'] <= 10],
+                   quad=((pr.get('policy') or {}).get('quad') or {}).get('k'), events=[e for e in ((pr.get('policy') or {}).get('cal') or []) if e['d'] > snap['date']][:5],
+                   gm={k: v for k, v in (snap.get('gm') or {}).items() if k in ('vix', 'sox', 'hstech')}),
+              open(os.path.join(OUT, 'narrative_input.json'), 'w'), ensure_ascii=False, indent=1)
     for x in summ: print('SUMMARY', x)
     return 0
 

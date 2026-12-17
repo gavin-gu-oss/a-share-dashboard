@@ -406,7 +406,7 @@ window.renderForecast = function () {
     const body = [['右侧三层（半仓 / 满仓 / MA20 离场）', 'rule'], ['同均值恒定仓位', 'const'], ['满仓持有', 'full']].map(([nm, k]) => `<tr><td>${nm}</td>${row(nm, k, '000001')}${row(nm, k, '000688')}</tr>`).join('');
     const vchip = v => v === 'better' ? '<span class="chip ok">显著跑赢恒定仓位</span>' : v === 'worse' ? '<span class="chip crit">显著跑输恒定仓位</span>' : '<span class="chip neutral">与恒定仓位差异不显著</span>';
     const f2 = x => (x >= 0 ? '+' : '') + x.toFixed(2);
-    const verdict = code => { const r = TK.rules[code]; return `${IDX[code].name} ${vchip(r.verdict)} ${r.mode === 'hold' ? '<span class="chip warn">当前：固定持有</span>' : '<span class="chip neutral">当前：按右侧三层择时</span>'}<span class="faint">（夏普差 ${f2(r.sharpe_diff)}，95% 区间 ${f2(r.ci[0])} ~ ${f2(r.ci[1])}；规则平均仓位 ${P(r.avg)}，${r.trades} 次调仓，起点 ${r.start}）</span>`; };
+    const verdict = code => { const r = TK.rules[code]; return `${IDX[code].name} ${vchip(r.verdict)} ${r.mode === 'hold' ? '<span class="chip warn">当前：固定持有</span>' : '<span class="chip neutral">当前：按右侧三层择时</span>'}<span class="faint">（夏普差 ${f2(r.sharpe_diff)}，95% 区间 ${f2(r.ci[0])} ~ ${f2(r.ci[1])}；规则平均仓位 ${P(r.avg)}，${r.trades} 次调仓${r.cost ? `，每次按变动量扣 ${(r.cost * 100).toFixed(1)}% 成本` : ''}，起点 ${r.start}）</span>`; };
     return `<div class="scroll-x"><table style="min-width:620px"><thead><tr><th rowspan="2">仓位方式</th><th class="n" colspan="3">上证指数</th><th class="n" colspan="3">科创50</th></tr><tr><th class="n">年化</th><th class="n">最大回撤</th><th class="n">夏普</th><th class="n">年化</th><th class="n">最大回撤</th><th class="n">夏普</th></tr></thead><tbody>${body}</tbody></table></div>
       <div class="note" style="display:grid;gap:4px;margin-top:8px;color:var(--ink)"><div>${verdict('000001')}</div><div>${verdict('000688')}</div></div>
       ${(() => { const R = ((FC.ledger || {}).rside || []); if (!R.length) return '';
@@ -520,7 +520,7 @@ window.renderForecast = function () {
       ${TK ? row('阶段', stgC, TK.stage_cond ? `阶段对未来 1 周 / 1 月涨跌没有样本外预测力（BSS ${TK.stage_cond['5'].oos.all.bss.toFixed(3)} / ${TK.stage_cond['20'].oos.all.bss.toFixed(3)}），只用来控制节奏` : '') : ''}
       ${TK ? row('结构修正层', ovC, '修正层和模型都写进台账，积累到 20 条以上再比较谁更准') : ''}
       <div class="cx-r"><div class="cx-k">主线</div><div class="cx-span"><div class="cx-l nt"><span class="cx-t">1 周</span><span>${chips(c1)}</span></div><div class="cx-l nt"><span class="cx-t">1 个月</span><span>${chips(c2)}</span></div></div>
-        <div class="cx-n">按动量强度排序，同组只列一个；外样本超额 t 值 ${FC.themes3.h['5'].bt.main.t.toFixed(2)} / ${FC.themes3.h['20'].bt.main.t.toFixed(2)}，排序优势不显著，只用于同等条件下排先后</div></div>
+        <div class="cx-n">1 周、1 个月用的是同一个动量排序，两行不同只因为候选标签按各自期限的画像判断；同组只列一个；外样本超额 t 值 ${FC.themes3.h['5'].bt.main.t.toFixed(2)} / ${FC.themes3.h['20'].bt.main.t.toFixed(2)}，排序优势不显著，只用于同等条件下排先后</div></div>
     </div>`;
   }
 
@@ -553,7 +553,7 @@ window.renderForecast = function () {
       <div id="themebox"></div>
       ${mktStrip()}
       <details class="more" style="margin-top:12px"><summary>这套排序靠不靠谱：各排序方法外样本对比与口径</summary><div id="themecmp" style="margin-top:8px"></div>
-      <p class="note">排序口径（2026-12-09 起）：动量强度 = 0.2×5 日 + 0.4×20 日 + 0.4×60 日对数涨幅，取全池排名百分位。改用它是因为同一套滚动外样本里，上一版「历史上涨概率 + 平均涨幅」1 周没有超额，动量强度在 1 周、1 月都更好（仍未达显著）。画像口径：上涨概率、平均涨幅 = 该主题指数历史上任意一天买入、持有 ${'5 / 20'} 个交易日的上涨比例与平均收益（${FC.themes3.start || '2018'} 起，中证指数官网日线（直连）；红利低波、银行用全收益指数），按独立样本数向全池平均收缩，发布日之前的回溯样本按 0.5 计；± 为标准误。高度相关的指数已合并（芯片产业、集成电路并入半导体，生物科技并入创新药）。这是赛道自身的胜率与弹性，不含择时：当下强度和近 20 日涨跌单列在表里，二者同时向好才算资金正在打的主线。ETF 只作执行标的：指数与对应 ETF 当日涨跌差超过 1.5 个百分点时，该指数当天不参与排名。</p></details>
+      <p class="note">排序口径（2026-12-09 起）：动量强度 = 0.2×5 日 + 0.4×20 日 + 0.4×60 日对数涨幅，取全池排名百分位；1 周、1 个月两个期限用同一个排序，只是分别按 5 日、20 日检验和画像。改用它是因为同一套滚动外样本里，上一版「历史上涨概率 + 平均涨幅」1 周没有超额，动量强度在 1 周、1 月都更好（仍未达显著）。画像口径：上涨概率、平均涨幅 = 该主题指数历史上任意一天买入、持有 ${'5 / 20'} 个交易日的上涨比例与平均收益（${FC.themes3.start || '2018'} 起，中证指数官网日线（直连）；红利低波、银行用全收益指数），按独立样本数向全池平均收缩，发布日之前的回溯样本按 0.5 计；± 为标准误。高度相关的指数已合并（芯片产业、集成电路并入半导体，生物科技并入创新药）。这是赛道自身的胜率与弹性，不含择时：当下强度和近 20 日涨跌单列在表里，二者同时向好才算资金正在打的主线。ETF 只作执行标的：指数与对应 ETF 当日涨跌差超过 1.5 个百分点时，该指数当天不参与排名。</p></details>
     </section>
     <div class="sect"><h3>检验与台账</h3><span>模型靠不靠谱：默认收起，点开查看</span></div>
     ${VAL.forecastPanel()}

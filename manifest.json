@@ -4,31 +4,31 @@
     "title": "A 股决策台 · Claude 版",
     "url": "https://claude.ai/artifact/YVGY8vdfRns8mdMkgcAZmY",
     "slug": "fefdb2ed-820f-469e-a171-0dea21b1454f",
-    "version": "1797520859-7d9b",
+    "version": "1797524817-8ce0",
     "note": "导出后只替换了署名，其余与 artifact 一致"
   },
-  "code_version": "2026-12-17c",
+  "code_version": "2026-12-18a",
   "data_date": "2026-12-17",
   "files": [
     {
       "path": "data/history.json",
-      "size": 108574,
-      "sha256": "67ace9b799b65c0ab0bd0b572c6e6f3e3fbeec5759655ad0c1ac7b075d07283a"
+      "size": 114077,
+      "sha256": "89e60506eb4bb071820e63d2743594302659978e34e75b4717ba8ccf0b5eeead"
     },
     {
       "path": "data/ledger.json",
-      "size": 110314,
-      "sha256": "ed6de2d16a2b49c58653631f3475b367abb65462552bfd2e345b21d7115ff172"
+      "size": 115618,
+      "sha256": "c81d257289433fab09ea30e740e0087f8ddca590575a52d7d15517af550e46ed"
     },
     {
       "path": "index.html",
-      "size": 870050,
-      "sha256": "4e009d1018e64d56d215be2476f72bfa35271273b306a14f538c0d11eb67c85e"
+      "size": 883165,
+      "sha256": "dacf474b56bf8eee7e664feb21b108ae618c3908be903b47b17e8f0ab527bfd7"
     },
     {
       "path": "pipeline/bundle.json",
-      "size": 639755,
-      "sha256": "88d563b4a86ec068dba16456cba3a2a077bd075e730601dcb61a3905de925e54"
+      "size": 666513,
+      "sha256": "8f9ce8e77e65bb7ddec155e61b552a8676f78046e2bce7ca34eb9524a9cc0260"
     },
     {
       "path": "workbuddy/app.py",
@@ -52,18 +52,18 @@
     },
     {
       "path": "workbuddy/pipeline/README.md",
-      "size": 13793,
-      "sha256": "47b7ce63e6d1f3e07b433d970c599e3d64cef1f5e67fcc396c028d03999cb468"
+      "size": 15714,
+      "sha256": "3dd3265927f7bf72addb1a531c4d94eb46adfca544a8ce3bc973d201168cb711"
     },
     {
       "path": "workbuddy/pipeline/VERSION",
       "size": 12,
-      "sha256": "5fa1eaa287126631e658ee7afd0ad9db7665d1fb2c4aadcc19ef2980004ac403"
+      "sha256": "8a0e4ffa53cc0698c088c1f7285dff48da28998f50fb0b04e63ca9dbd159c929"
     },
     {
       "path": "workbuddy/pipeline/datasource.py",
-      "size": 25500,
-      "sha256": "988b08cacbe4fe4f6b9a7f65134657a7f1e7a39617abcbe8f6fbd45362ccf2a8"
+      "size": 27106,
+      "sha256": "1e1ac1be1796dc11939e3a8894d4a663deecde18e7f8e87ccbe3ee921c89641a"
     },
     {
       "path": "workbuddy/pipeline/decode.py",
@@ -72,8 +72,13 @@
     },
     {
       "path": "workbuddy/pipeline/events.json",
-      "size": 431,
-      "sha256": "1d710c06f74b7dffdef5f213d47d8642db039458d1fb6f853714814903bf2307"
+      "size": 3,
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    },
+    {
+      "path": "workbuddy/pipeline/idxutil.py",
+      "size": 1683,
+      "sha256": "1cfa2e91568a82ba3d1e7cd6f9d456a576e69b07a2e531f0718d74135c11a2b6"
     },
     {
       "path": "workbuddy/pipeline/ledger_void.json",
@@ -97,8 +102,8 @@
     },
     {
       "path": "workbuddy/pipeline/model_tech.py",
-      "size": 41752,
-      "sha256": "47efd080bf092001b5cf4f2351eaa38a40b3bb86f676c55c71ed36eb20786a21"
+      "size": 42049,
+      "sha256": "7659ece7d230c0f883c13b523f59da0d7ffdd36a6b4819620be8a658cec9c0a8"
     },
     {
       "path": "workbuddy/pipeline/model_theme.py",
@@ -117,18 +122,23 @@
     },
     {
       "path": "workbuddy/pipeline/model_val.py",
-      "size": 9140,
-      "sha256": "ee6c7c781e9af844f0bc0f7c6c29bd95cb3a15ea76c096ad42a6f9b257fe6635"
+      "size": 9534,
+      "sha256": "8ba0cf4f32b96fc7b73605895171858421089068680765819444d0b174b945d7"
+    },
+    {
+      "path": "workbuddy/pipeline/narrate.py",
+      "size": 2364,
+      "sha256": "fb283cf6e4914a369536e7bf23365a0ce3cb48299fa582f6bdd2cc41a39dbde9"
     },
     {
       "path": "workbuddy/pipeline/pipeline.py",
-      "size": 44088,
-      "sha256": "a1883150c234e7d896caef5bea3d0a86510d20e7e02c608e5ab0fa37ad2d7d90"
+      "size": 47158,
+      "sha256": "3bbcffd3f7b128cf6a580fc21240d2b24f106b6f9799adb0693d8599f60ebcc8"
     },
     {
       "path": "workbuddy/pipeline/pro.py",
-      "size": 31398,
-      "sha256": "0acd17d340816012f6ecee089c211070a0493c94df2884d8a93b15f6c5ece8d8"
+      "size": 37454,
+      "sha256": "ebb77e1b1fac66efa263bfa5d17fce6ebcb2be6a862af6588da4b6d62709e2e3"
     },
     {
       "path": "workbuddy/pipeline/review.py",
@@ -137,8 +147,8 @@
     },
     {
       "path": "workbuddy/pipeline/stance.py",
-      "size": 12475,
-      "sha256": "c4abf10ed22e94b81d2f03033360c49b7846854a772ec0c3479ed7a163bf4514"
+      "size": 13608,
+      "sha256": "051a1ca8309239e290c7293c751c57dbf99f07ffe12c3b3ab355b85fdba9864b"
     },
     {
       "path": "workbuddy/pipeline/tests/test_pro.py",
@@ -149,6 +159,11 @@
       "path": "workbuddy/pipeline/tests/test_review.py",
       "size": 3395,
       "sha256": "c4cb9f225d46762c2fd09937c9048a06fbb16a4e258d369d131e79bea65836c7"
+    },
+    {
+      "path": "workbuddy/pipeline/tests/test_v18.py",
+      "size": 2621,
+      "sha256": "99e53781f3f4672652e26a901e706d6d256f4f4ebf7076544fd8a5a9abb52343"
     },
     {
       "path": "workbuddy/pipeline/theme_list.json",
@@ -167,28 +182,28 @@
     },
     {
       "path": "workbuddy/pipeline/web/app.js",
-      "size": 59087,
-      "sha256": "85914c66d403f848ef54eaacf6c01e5d646c4dd6bc08296eb5634506a5442431"
+      "size": 59202,
+      "sha256": "5bb1bb7179885cbf77aac110e7c0f45597cea6f323f8ef3fcd3fa8fd8e7bc6d3"
     },
     {
       "path": "workbuddy/pipeline/web/decision.js",
-      "size": 34332,
-      "sha256": "fd665f3cadf9cb6a477e1d15714cc28a0141a4ca9a899bb1da5ca3942175335b"
+      "size": 34908,
+      "sha256": "db83c0228a7aafd4aaab8aef53b2e391be52deb54e9987b177a89ed74c07c0bc"
     },
     {
       "path": "workbuddy/pipeline/web/engine.js",
-      "size": 22781,
-      "sha256": "4571e086c5696a2ed42be7fe9d308b4550a694bd17edcbefb80deae79e0c81d5"
+      "size": 22876,
+      "sha256": "096f63096408a09f476b48047284b14a0d5735fd9e85f45ef241aeae818ebb47"
     },
     {
       "path": "workbuddy/pipeline/web/forecast.js",
-      "size": 82616,
-      "sha256": "22ed7d49a7dcdef25670d73b5291c6bf0e83782df91db1978377b21be9c61976"
+      "size": 82884,
+      "sha256": "4515fb347639f2f313aba44df8570af8f9172d09a21f6bd903ff3313f1f6ec1e"
     },
     {
       "path": "workbuddy/pipeline/web/pro.js",
-      "size": 22200,
-      "sha256": "3bce72656face36f85fcda4fe042395b360be167b3ba67d180b78f19b84c37d6"
+      "size": 25163,
+      "sha256": "0cfd8cdf8b44532eb003e92c5b437f65825ba128c61ddbb3ac16bc3ef97e3ef8"
     },
     {
       "path": "workbuddy/pipeline/web/review2.js",
@@ -202,13 +217,13 @@
     },
     {
       "path": "workbuddy/pipeline/web/template.html",
-      "size": 72178,
-      "sha256": "d6b99b9369a4cdb13153c05fed6e9ab588ebcdac7ac91986dd59aa3c3debdca1"
+      "size": 72507,
+      "sha256": "5613c34e150f0bb1da5348d5f65ef71f8ffbe9a51dd2116efbf33eeece14f222"
     },
     {
       "path": "workbuddy/pipeline/web/valuation.js",
-      "size": 20609,
-      "sha256": "1924bed0ca3d39a3058939ab279e59127c092f0d020a51b1eb77ecdfd824548e"
+      "size": 21368,
+      "sha256": "ab08feba31dd120be9d434da56b1711b4b4b7182e592aa736be6f17a884f5a1e"
     },
     {
       "path": "workbuddy/pipeline/web/viz.js",
@@ -217,8 +232,8 @@
     },
     {
       "path": "workbuddy/pipeline/websrc.py",
-      "size": 11221,
-      "sha256": "dccddd7ff059cac645e5d94573bcfa381ea0c391a2de02d1e6b30f53ebb7d4c3"
+      "size": 11630,
+      "sha256": "84ea0fb132be99bb9812673455ad6c0ff03a75ec5ee664a315dec3fb2092272b"
     },
     {
       "path": "workbuddy/requirements.txt",

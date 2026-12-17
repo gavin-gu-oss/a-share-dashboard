@@ -295,7 +295,11 @@ def rule_backtest(I, st, kk, start, rs=None):
     pos = np.zeros(N); pos[start:] = rs['pos'][start:]
     trades = int((np.abs(np.diff(pos[start:])) > 0).sum())
     LAG = 2   # 第 t 天收盘出信号，第 t+1 天收盘成交，从 t+2 天的涨跌开始计入
-    def series(p): return p[start:N - LAG] * r[start + LAG:N]
+    COST = 0.001   # 2026-12-18a：仓位每变动 1 个单位扣 0.1%（ETF 佣金 + 滑点，单边），恒定仓位不交易不扣
+    def series(p):
+        g = p[start:N - LAG] * r[start + LAG:N]
+        dp = np.abs(np.diff(p[start - 1:N - LAG])) if start > 0 else np.abs(np.diff(np.r_[0, p[:N - LAG]]))
+        return g - COST * dp[:len(g)]
     def stat(p):
         ret = series(p); eq = np.cumprod(1 + ret); yrs = len(ret) / 244
         dd = float((eq / np.maximum.accumulate(eq) - 1).min())
@@ -309,7 +313,7 @@ def rule_backtest(I, st, kk, start, rs=None):
         dif.append(sh(a[idx]) - sh(b[idx]))
     lo, hi = (float(x) for x in np.percentile(dif, [2.5, 97.5]))
     verdict = 'better' if lo > 0 else 'worse' if hi < 0 else 'ns'
-    return dict(start=DATES_CUR[start], rule=stat(pos), const=stat(cst), full=stat(np.ones(N)), avg=avg, trades=int(trades), lag=LAG,
+    return dict(start=DATES_CUR[start], cost=COST, rule=stat(pos), const=stat(cst), full=stat(np.ones(N)), avg=avg, trades=int(trades), lag=LAG,
                 sharpe_diff=float(sh(a) - sh(b)), ci=[lo, hi], t_active=float(act.mean() / act.std() * math.sqrt(L)), verdict=verdict,
                 share={STAGES[s]: float((st[start:] == s).mean()) for s in range(6)})
 

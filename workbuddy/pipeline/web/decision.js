@@ -34,7 +34,12 @@ window.renderDecision2 = function () {
       .map((o, r, arr) => {
         if (o.ok) return { ...o, act: '确认项保持' };
         if (isHold(x)) return { ...o, act: '仅提示，仓位不变' };
-        const after = t.nconf + arr.filter(a => !a.ok && a.v <= o.v).length, b = bs.find(b => b.n === (after >= 2 ? 2 : 1));
+        const after = t.nconf + arr.filter(a => !a.ok && a.v <= o.v).length;
+        if (t.rside) {   // 2026-12-18a：右侧三层下，确认达到 2/3 = 第 1 批「触发 · 半仓」；加满看质量分，与确认价无关
+          const b1 = bs.find(b => b.n === 1);
+          return { ...o, act: after >= 2 && b1 && !b1.done ? `触发 · 半仓 +${(+b1.pct.toFixed(1))}%` : '确认 +1' };
+        }
+        const b = bs.find(b => b.n === (after >= 2 ? 2 : 1));
         return { ...o, act: b && !b.done ? `第 ${b.n} 批 +${(+b.pct.toFixed(1))}%` : '确认 +1' };
       });
   };
@@ -53,8 +58,8 @@ window.renderDecision2 = function () {
     ${V.jd({ tone: vTone(yst.verdict), tag: yst.verdict, head: `${md(yst.date)}「${yst.title}」（${yst.posture}）`, why: `${yst.why}。${yst.lines.join('；')}。` })}
     <p class="note">当时看到的：${yst.sub}${yst.src === '按新规则回算' ? ' 这一条是改版后按新规则回算的，当天页面上显示的是旧标题。' : ''}</p>
     <details class="more"><summary>当日生成的 ${LIVE.length} 次立场：对 ${cnt('对')} · 错 ${cnt('错')} · 中性 ${cnt('中性')}<span class="faint">（另有回算 ${SDONE.length - LIVE.length} 次不计入）</span></summary>
-      <div class="scroll-x"><table class="ltab"><thead><tr><th>日期</th><th>立场</th><th>姿态</th><th>次日</th><th>判定</th></tr></thead><tbody>
-      ${recent.slice().reverse().map(e => `<tr><td class="num">${md(e.date)}</td><td>${e.title}${srcChip(e)}</td><td>${e.posture}</td><td>${nxtTxt(e)}</td><td><span class="chip ${vTone(e.verdict)}">${e.verdict}</span></td></tr>`).join('')}
+      <div class="scroll-x"><table class="ltab"><thead><tr><th>日期</th><th>立场</th><th>姿态</th><th>次日</th><th>判定</th><th title="之后 5 个交易日的收盘路径：±1.5 倍 ATR">5 日</th></tr></thead><tbody>
+      ${recent.slice().reverse().map(e => `<tr><td class="num">${md(e.date)}</td><td>${e.title}${srcChip(e)}</td><td>${e.posture}</td><td>${nxtTxt(e)}</td><td><span class="chip ${vTone(e.verdict)}">${e.verdict}</span></td><td>${e.v5 ? `<span class="chip ${vTone(e.v5)}">${e.v5}</span>` : '<span class="faint">待满 5 日</span>'}</td></tr>`).join('')}
       </tbody></table></div><p class="note">表里是最近 ${recent.length} 次（含回算，标「回算」）。计数只用当日生成的；样本还少，只用来对照，不代表规则有效。判定只看次日一天，不看后续走势。</p></details></section>` : '';
 
   // ---------- 1. 立场 ----------
@@ -62,7 +67,7 @@ window.renderDecision2 = function () {
   const stageTxt = sSH.state === sKC.state ? `上证、科创50 都处在<b>${sSH.state}</b>` : `上证处在<b>${sSH.state}</b>，科创50 处在<b>${sKC.state}</b>`;
   const confTxt = T ? (SH.tech.nconf === KC.tech.nconf ? `，确认清单均为 ${SH.tech.nconf}/3` : `，确认清单 ${SH.tech.nconf}/3、${KC.tech.nconf}/3`) : '';
   const nextTxt = lead.length ? `明天先看${lead[0][0].name} 收盘能否 ≥ <span class="num">${fmt.pt(lead[0][1].v)}</span>（${lead[0][1].k}；按逐日均线算${lead[0][1].i === 0 && lead[0][0].tech.touch5.ma10vol ? '并计入放量条件' : ''}，1 周内达成的概率 ${pc(lead[0][1].p)}）${lead[1] ? `，${lead[1][0].name.replace('指数', '')}对应 <span class="num">${fmt.pt(lead[1][1].v)}</span>（${pc(lead[1][1].p)}）` : ''}。` : '';
-  const shTot = P.center * P.shW, kcTot = P.center * P.kcW;
+  const shTot = P.sh, kcTot = P.kc;
   const ev0 = nextEv.length ? nextEv.filter(e => e.d === nextEv[0].d) : [];
   const invRow = x => x.tech && x.tech.invalid ? `<div class="kv"><span>${x.name.replace('指数', '')}</span><b class="num">${fmt.pt(x.tech.invalid.v)}</b><small class="down">${fmt.pct(x.tech.invalid.v / x.close - 1)}</small></div>` : '';
   // 向下的防守线：有失效位用失效位；失效位已跌破时，用下一道底线（一年低点，其次布林下轨）
@@ -100,7 +105,7 @@ window.renderDecision2 = function () {
         ${V.gauge({ value: R.risk, label: '风险分', sub: rl, color: tok(rt), zones: [[0, 40, 'var(--ok)'], [40, 55, 'var(--faint)'], [55, 70, 'var(--warn)'], [70, 100, 'var(--crit)']] })}
         <div class="ts"><span class="chip ${rt}">${rl}</span> 越高越危险</div></div>
       <div class="tile"><div class="tk">目标权益仓位</div><div class="tv num">${r0(P.center)}%</div>
-        <div class="ts">区间 ${r0(P.lo)}–${r0(P.hi)}%，现金 ${100 - r0(P.hi)}–${100 - r0(P.lo)}%；底仓 ${P.base}% 为占位值，不随估值调整</div>
+        <div class="ts">上证一份 ${r0(P.sh)}% + 科创50 一份 ${r0(P.kc)}%，现金 ${100 - r0(P.center)}%；执行容差 ±5</div>
         <div class="stack" role="img" aria-label="上证 ${shTot.toFixed(0)}%，科创50 ${kcTot.toFixed(0)}%，现金 ${(100 - P.center).toFixed(0)}%"><i style="width:${shTot}%;background:var(--c-sh)"></i><i style="width:${kcTot}%;background:var(--c-kc)"></i></div>
         <div class="ts"><span class="sw" style="background:var(--c-sh)"></span>上证 ${shTot.toFixed(0)}%　<span class="sw" style="background:var(--c-kc)"></span>科创 ${kcTot.toFixed(0)}%</div></div>
       ${ystTile || `<div class="tile"><div class="tk">失效位</div>${invRow(SH)}${invRow(KC)}<div class="ts">收盘跌破则见底判断作废</div></div>`}
@@ -182,7 +187,7 @@ window.renderDecision2 = function () {
     const bs = R.batches.filter(b => b.idx === x), r = rb(x.code), passed = bs.length ? bs[0].passed : null;
     const vt = { better: ['ok', '回测显著跑赢恒定仓位'], worse: ['crit', '回测显著跑输恒定仓位'], ns: ['neutral', '回测与恒定仓位差异不显著'] }[passed] || ['neutral', '未回测'];
     const bt = passed == null ? '' : `<span class="chip ${vt[0]}" title="${r ? `夏普差 ${r.sharpe_diff.toFixed(2)}，95% 区间 ${r.ci[0].toFixed(2)} ~ ${r.ci[1].toFixed(2)}；规则 年化 ${fmt.pct(r.rule.cagr)} 回撤 ${fmt.pct(r.rule.mdd)}；同均值恒定仓位 年化 ${fmt.pct(r.const.cagr)} 回撤 ${fmt.pct(r.const.mdd)}` : ''}">${vt[1]}</span>`;
-    const grp = `<tr class="bgrp"><td colspan="6"><span class="bg-in"><b><span class="idot" style="background:${COL[x.code]}"></span>${x.name}</b><small>占权益 ${r0(w * 100)}%</small>${bt}</span></td></tr>`;
+    const grp = `<tr class="bgrp"><td colspan="6"><span class="bg-in"><b><span class="idot" style="background:${COL[x.code]}"></span>${x.name}</b><small>占账户 ${r0(w * 100)}%</small>${bt}</span></td></tr>`;
     if (bs.length && bs[0].hold) return grp + `<tr><td class="n"><span class="bt-n done">—</span></td><td class="bn"><b>固定持有</b></td><td class="n num">${(+bs[0].pct.toFixed(1))}%</td>
       <td class="note ink" colspan="3">${bs[0].cond}。阶段与确认清单照常显示，只作提示。</td></tr>`;
     return grp + bs.map((b, j) => `<tr>
@@ -192,18 +197,18 @@ window.renderDecision2 = function () {
   };
   const disc = R.plan.filter(p => p.tag === '纪');
   const posPanel = `<section class="panel" id="pos" data-nav="仓位">
-    <div class="ph"><h2>仓位与右侧计划</h2><span class="sub">估值底仓 + 右侧仓位调整（满仓 +20、半仓 +10），再被风险分封顶</span><span class="right chip neutral">目标 ${r0(P.lo)}–${r0(P.hi)}%</span></div>
+    <div class="ph"><h2>仓位与右侧计划</h2><span class="sub">账户分两份：上证 ${P.sleeve}% + 科创50 ${P.sleeve}%；固定持有的一份始终满额，择时的一份按右侧三层 0 / 半仓 / 满仓</span><span class="right chip neutral">目标 ${r0(P.center)}%</span></div>
     <div class="eq">
-      <span><small>估值底仓</small><b class="num">${P.base}%</b><small>待接入估值，取中性</small></span><i>+</i>
-      <span><small>阶段调整</small><b class="num ${sgn(P.tactical)}">${P.tactical > 0 ? '+' : ''}${(+P.tactical.toFixed(1))}</b><small>${P.holdSH ? '上证固定' : (SH.tech && SH.tech.rside ? '上证右侧' + SH.tech.rside.label : sSH.state)} / ${P.holdKC ? '科创固定' : (KC.tech && KC.tech.rside ? '科创右侧' + KC.tech.rside.label : sKC.state)}</small></span><i>=</i>
-      <span class="hl"><small>目标中值</small><b class="num">${r0(P.center)}%</b><small>区间 ±5</small></span>
-      <span class="cap"><small>风险分 ${r0(R.risk)} 对应上限</small><b class="num">${P.cap}%</b><small>超过即封顶</small></span>
+      <span><small>上证一份</small><b class="num">${r0(P.sh)}%</b><small>${P.holdSH ? '固定持有' : (SH.tech && SH.tech.rside ? '右侧' + SH.tech.rside.label : sSH.state)} · 满额 ${P.sleeve}%</small></span><i>+</i>
+      <span><small>科创50 一份</small><b class="num">${r0(P.kc)}%</b><small>${P.holdKC ? '固定持有' : (KC.tech && KC.tech.rside ? '右侧' + KC.tech.rside.label : sKC.state)} · 满额 ${P.sleeve}%</small></span><i>=</i>
+      <span class="hl"><small>目标权益仓位</small><b class="num">${r0(P.center)}%</b><small>执行容差 ±5</small></span>
+      <span class="cap"><small>风险分 ${r0(R.risk)}</small><b class="num">${P.riskAlert ? '报警' : '正常'}</b><small>只报警，不封顶</small></span>
     </div>
     <div class="posbar" aria-label="目标仓位刻度">
-      <div class="rail"></div><div class="capzone" style="left:${P.cap}%"></div>
+      <div class="rail"></div><div class="capzone" style="left:100%"></div>
       <div class="band" style="left:${P.lo}%;width:${P.hi - P.lo}%"></div>
-      <span class="lab top" style="left:${P.center}%">目标 ${r0(P.lo)}–${r0(P.hi)}%</span>
-      <span class="lab" style="left:0;transform:none">0%</span><span class="lab" style="left:${P.cap}%">上限 ${P.cap}%</span><span class="lab" style="left:100%;transform:translateX(-100%)">100%</span>
+      <span class="lab top" style="left:${P.center}%${P.center >= 85 ? ";transform:translateX(-100%)" : P.center <= 15 ? ";transform:none" : ""}">目标 ${r0(P.center)}%</span>
+      <span class="lab" style="left:0;transform:none">0%</span><span class="lab" style="left:50%">50%</span><span class="lab" style="left:100%;transform:translateX(-100%)">100%</span>
       <div id="curmark2"></div>
     </div>
     <div class="form">
@@ -259,7 +264,7 @@ window.renderDecision2 = function () {
     <div class="cmx">
       <div class="cx-h"><span></span><span><i class="idot" style="background:var(--c-sh)"></i>上证指数</span><span><i class="idot" style="background:var(--c-kc)"></i>科创50</span></div>
       <div class="cx-r"><div class="cx-k">立场</div><div class="cx-span"><span class="jd-tag t-${HT}">${R.stance.posture || '立场'}</span> <b>${R.stance.t}</b>
-        <div class="cx-kv"><span>目标权益仓位 <b class="num">${r0(P.lo)}–${r0(P.hi)}%</b></span><span>风险分 <b class="num">${r0(R.risk)}</b> <span class="chip ${rt}">${rl}</span></span><span>上证 ${shTot.toFixed(0)}% · 科创50 ${kcTot.toFixed(0)}%</span></div></div></div>
+        <div class="cx-kv"><span>目标权益仓位 <b class="num">${r0(P.center)}%</b></span><span>风险分 <b class="num">${r0(R.risk)}</b> <span class="chip ${rt}">${rl}</span></span><span>上证 ${shTot.toFixed(0)}% · 科创50 ${kcTot.toFixed(0)}%</span></div></div></div>
       <div class="cx-r"><div class="cx-k">阶段</div><div class="cx-c">${stCell(SH)}</div><div class="cx-c">${stCell(KC)}</div></div>
       <div class="cx-r"><div class="cx-k">向上</div><div class="cx-c">${upCell(SH)}</div><div class="cx-c">${upCell(KC)}</div></div>
       <div class="cx-r"><div class="cx-k">向下</div><div class="cx-c">${dnCell(SH)}</div><div class="cx-c">${dnCell(KC)}</div></div>
@@ -267,7 +272,7 @@ window.renderDecision2 = function () {
     </div></section>`;
 
   $('#view-decision').innerHTML = `${hero}
-    ${typeof PRO !== 'undefined' && PRO.has ? PRO.brief(R, T) : ''}
+    ${typeof PRO !== 'undefined' && PRO.has ? PRO.brief(R, T) + PRO.narr() : ''}
     ${calls}
     <div class="sect"><h3>两个指数</h3><span>阶段、确认清单与价位梯</span></div>
     <div class="cols" data-nav="两个指数">${idxCard('000001', SH, sSH)}${idxCard('000688', KC, sKC)}</div>
