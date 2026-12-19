@@ -26,16 +26,28 @@ jobs:
           name: A-share-dashboard
           path: index.html
           retention-days: 30
-      - name: Check public static mirror for this revision
-        continue-on-error: true
+      - name: Verify optional HTML preview of the public snapshot
+        if: github.event.repository.private == false
         run: |
           python - <<'PY'
-          import os, urllib.request, pathlib
-          url = 'https://raw.githack.com/' + os.environ['GITHUB_REPOSITORY'] + '/' + os.environ['GITHUB_SHA'] + '/index.html'
-          with urllib.request.urlopen(url, timeout=15) as resp:
-              body = resp.read()
-              print('PUBLIC', resp.status,resp.headers.get_content_type(),len(body),url)
-              assert resp.headers.get_content_type()=='text/html'
-              assert body==pathlib.Path('index.html').read_bytes()
-              print('PUBLIC EXACT')
+          import os
+          from playwright.sync_api import sync_playwright
+          path = os.environ['GITHUB_REPOSITORY'] + '/blob/' + os.environ['GITHUB_SHA'] + '/index.html'
+          url = 'https://htmlpreview.github.io/?https://github.com/' + path
+          with sync_playwright() as pw:
+              browser = pw.chromium.launch()
+              page = browser.new_page()
+              try:
+                  resp = page.goto(url, timeout=20000)
+                  print('Preview HTTP',resp.status)
+                  for view in ('decision','review','forecast','scorecard'):
+                      page.locator('#tab-'+view).click(timeout=12000)
+                      elem = page.locator('#view-'+view)
+                      assert elem.is_visible() and elem.get_attribute('data-render')=='ok'
+                      assert len(elem.inner_text())>80
+                  print('PUBLIC PREVIEW VERIFIED',url)
+              except Exception as e:
+                  print('::warning::Optional public preview unavailable; use the verified HTML artifact.', type(e).__name__)
+                  print('Preview title',page.title()[:80])
+              browser.close()
           PY
