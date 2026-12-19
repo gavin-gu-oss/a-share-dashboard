@@ -53,10 +53,10 @@ window.renderDecision2 = function () {
   const nxtTxt = e => Object.entries(e.next || {}).map(([c, x]) => `${c === '000001' ? '上证' : '科创50'} <span class="num ${sgn(x.chg)}">${fmt.pct(x.chg)}</span>`).join(' · ');
   const recent = SDONE.slice(-20);
   // 胜率只计当日生成的立场；按新规则回算的条目事后补入，不计入
-  const LIVE = SDONE.filter(e => e.src !== '按新规则回算'), cnt = k => LIVE.filter(e => e.verdict === k).length;
+  const LIVE = SDONE.filter(e => e.src === '当日生成'), cnt = k => LIVE.filter(e => e.verdict === k).length;
   const reviewPanel = yst ? `<section class="panel" data-nav="昨日复盘"><div class="ph"><h2>复盘昨日立场</h2><span class="sub">${md(yst.date)} 的立场，按 ${md(yst.due)} 收盘检验；防守 / 观望 / 进攻各有固定判定口径</span></div>
-    ${V.jd({ tone: vTone(yst.verdict), tag: yst.verdict, head: `${md(yst.date)}「${yst.title}」（${yst.posture}）`, why: `${yst.why}。${yst.lines.join('；')}。` })}
-    <p class="note">当时看到的：${yst.sub}${yst.src === '按新规则回算' ? ' 这一条是改版后按新规则回算的，当天页面上显示的是旧标题。' : ''}</p>
+    ${V.jd({ tone: vTone(yst.verdict), tag: yst.verdict, head: `${md(yst.date)}「${yst.title}」（${yst.posture}）`, why: `${yst.reviewWhy || yst.why}。${(yst.lines || []).join('；')}。` })}
+    <p class="note">当时看到的：${yst.sub || '暂无原文'}${yst.src === '按新规则回算' ? ' 这一条是改版后按新规则回算的，当天页面上显示的是旧标题。' : ''}</p>
     <details class="more"><summary>当日生成的 ${LIVE.length} 次立场：对 ${cnt('对')} · 错 ${cnt('错')} · 中性 ${cnt('中性')}<span class="faint">（另有回算 ${SDONE.length - LIVE.length} 次不计入）</span></summary>
       <div class="scroll-x"><table class="ltab"><thead><tr><th>日期</th><th>立场</th><th>姿态</th><th>次日</th><th>判定</th><th title="之后 5 个交易日的收盘路径：±1.5 倍 ATR">5 日</th></tr></thead><tbody>
       ${recent.slice().reverse().map(e => `<tr><td class="num">${md(e.date)}</td><td>${e.title}${srcChip(e)}</td><td>${e.posture}</td><td>${nxtTxt(e)}</td><td><span class="chip ${vTone(e.verdict)}">${e.verdict}</span></td><td>${e.v5 ? `<span class="chip ${vTone(e.v5)}">${e.v5}</span>` : '<span class="faint">待满 5 日</span>'}</td></tr>`).join('')}
@@ -90,7 +90,7 @@ window.renderDecision2 = function () {
       ${inv ? `<div class="l2c dn"><span class="l2k">跌破${inv.k === '失效位' ? '' : inv.k}</span><b class="num">${fmt.pt(inv.v)}</b><small class="num">${fmt.pct(inv.v / x.close - 1)}</small><em>→ ${inv.short}</em></div>` : '<div class="l2c"><span class="l2k">防守线</span><b>暂无</b></div>'}</div>`;
   };
   const ystTile = yst ? `<div class="tile"><div class="tk">昨日立场复盘</div><div class="tv"><span class="chip ${vTone(yst.verdict)}" style="font-size:15px;padding:2px 12px">${yst.verdict}</span></div>
-      <div class="ts ink">${yst.title.split('：')[0]}</div><div class="ts">${yst.why}${yst.src === '按新规则回算' ? '（回算）' : ''}</div><button class="linkbtn" data-jump="昨日复盘">看复盘 →</button></div>` : '';
+      <div class="ts ink">${yst.title.split('：')[0]}</div><div class="ts">${yst.reviewWhy || yst.why}${yst.src === '按新规则回算' ? '（回算）' : ''}</div><button class="linkbtn" data-jump="昨日复盘">看复盘 →</button></div>` : '';
   const HT = { crit: 'down', warn: 'warn', ok: 'up', neutral: 'neutral' }[R.stance.tone] || 'neutral';
   const hero = `<section class="panel hero" data-nav="立场">
     <div class="hero-main">

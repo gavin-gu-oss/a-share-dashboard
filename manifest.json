@@ -22,18 +22,18 @@
     },
     {
       "path": "index.html",
-      "size": 889800,
-      "sha256": "d8a07e462c3b17fe1b730e0608ea131d4c4dcb7cc79dd07dcf16795912464664"
+      "size": 889854,
+      "sha256": "26fed60f91113e8b6d9659d64feb106c3db42606a6c507e7b71439902edaea4d"
     },
     {
       "path": "pipeline/bundle.json",
-      "size": 681628,
-      "sha256": "69cefe483ecfadad075a45cae42b2a3c0a459ac347df2f16bb1667fbdcc00488"
+      "size": 681824,
+      "sha256": "cd01443cea0a24d825e7e8e22e99f26b3736887df86138820ef82ab6e5f2d59b"
     },
     {
       "path": "workbuddy/app.py",
-      "size": 42193,
-      "sha256": "ed720593c2dca3da2c9ab44f7bf16451112644b718d10393d50d2ded2a18fd3b"
+      "size": 42404,
+      "sha256": "b2400154f05d2f4983ddcbd79f6a60ed9a86d3d2c38680ac567e70e555095a22"
     },
     {
       "path": "workbuddy/data/history.json",
@@ -132,8 +132,8 @@
     },
     {
       "path": "workbuddy/pipeline/pipeline.py",
-      "size": 48959,
-      "sha256": "a55beab8d4b236e5f5a3b219f4546109e43262ccf3d1433626e9cd26099ad89c"
+      "size": 49099,
+      "sha256": "72f4bad7f75637e7d6dd4b366d5d0678269f2e43f783a39f864f1fb2d6f1fc0a"
     },
     {
       "path": "workbuddy/pipeline/pro.py",
@@ -187,8 +187,8 @@
     },
     {
       "path": "workbuddy/pipeline/web/decision.js",
-      "size": 35213,
-      "sha256": "85a85d35252c631a8833b2081c19a2b27836ff3eefa683ee99156f78ce9ac205"
+      "size": 35267,
+      "sha256": "ed1a555656fe24c0814480008dac334cb3fe1abccc8c49b36079f6964a636296"
     },
     {
       "path": "workbuddy/pipeline/web/engine.js",
@@ -252,8 +252,8 @@
     },
     {
       "path": "tests/test_release.py",
-      "size": 3792,
-      "sha256": "48fdba38a2b40ff61fe4f7cb460caf3344394ec536fbb7cf244d3a4c506a7f18"
+      "size": 5606,
+      "sha256": "50fae565e46af552feeeac10073b0232d2bcedc1e51d41e6d4dce66e8db3461d"
     },
     {
       "path": "tests/check_views.py",

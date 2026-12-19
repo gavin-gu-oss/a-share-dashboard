@@ -30,7 +30,7 @@ import release
 SRV_VER = 'srv-1.3'
 # srv-1.2（2026-12-16）：只更新 /api/diag 的数据源连通性清单（代码包 2026-11-05a 起不再用监测站，2026-12-16a 新增纽约联储 / BLS / ECB / 美联储），其余不变。
 # srv-1.1（2026-11-01）：① 影子副本 data/.state/：发布会用上传包里的同名文件覆盖云端 data/（实测），
-#   启动时若发现上传的比影子旧，自动从影子恢复，发布不再需要先迁移；要有意用上传数据覆盖时，在 version.json 写 "override"。
+#   启动时若发现上传的比影子旧，自动从影子恢复，发布不再需要先迁移；新版不允许种子 override 绕过对账。
 #   ② diag 的"撑过重新发布"改用部署标记（app.py 的 inode+ctime）判断。③ /api/wake：外部定时唤醒用。
 #   ④ KEEPALIVE_URL：重建期间每 45 秒自访问一次公网地址，防止平台在重建中途把服务休眠。⑤ /api/ingest：外部算好后推送进来（备用）。
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -410,14 +410,15 @@ def reconcile_upload():
     if sv is None:
         write_shadow(applied_override=lv.get('override'))
         return '首次启动，已建立影子副本'
-    ov = lv.get('override')
-    if ov and ov != sv.get('appliedOverride'):
-        write_shadow(applied_override=ov)
-        return f'上传包带 override={ov}：按上传数据为准，影子副本已重建'
     lc = counts(rjson(os.path.join(DATA, 'ledger.json')), rjson(os.path.join(DATA, 'history.json')))
     sc = counts(rjson(os.path.join(SHADOW, 'ledger.json')), rjson(os.path.join(SHADOW, 'history.json')))
     key = lambda v: (v.get('dataDate') or '', v.get('generatedAt') or '')
-    if key(sv) > key(lv) or any(sc[k] > lc[k] for k in lc):
+    # 种子包的 override 不能绕过日期和台账完整性校验。
+    shadow_has_more = any(sc[k] > lc[k] for k in lc)
+    local_has_more = any(lc[k] > sc[k] for k in lc)
+    if (shadow_has_more and (local_has_more or key(lv)[0] > key(sv)[0])) or (local_has_more and key(sv)[0] > key(lv)[0]):
+        raise ValueError('上传与影子数据存在交叉缺失，暂停启动，先从独立备份核实')
+    if shadow_has_more or (not local_has_more and key(sv) > key(lv)):
         for n in CORE:
             p = os.path.join(SHADOW, n)
             if os.path.exists(p):
@@ -779,7 +780,8 @@ def main():
     try:
         BOOT['reconcile'] = reconcile_upload()
     except Exception as e:
-        BOOT['reconcile'] = f'对账失败（不影响运行）：{e}'
+        log('✗ 对账失败，保留原文件并停止启动 ' + str(e)[:180])
+        raise
     log('启动对账：' + BOOT['reconcile'])
     try:
         release.backup(DATA)

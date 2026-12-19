@@ -354,6 +354,8 @@ def ledger_update(FC, cal, S, prev_path, T=None):
         i = ci[e['date']]
         if i + 1 >= len(cal): continue
         rv = SG.review(e, {c: float(S[c]['c'][i + 1]) for c in e['ref']})
+        # 原始立场的 why 永久保留；次日判断单独存储。
+        rv['reviewWhy'] = rv.pop('why')
         e.update(status='已结算', due=cal[i + 1], **rv)
     for e in L['stance']:      # 2026-12-18a：另按 5 个交易日的路径检验一次（v5），补算历史条目
         if e.get('v5') or e['date'] not in ci or not e.get('ref'): continue
@@ -610,7 +612,7 @@ def main():
         summ.append('周报：' + ' | '.join(pr['weekly']['lines'][:2]))
         open(os.path.join(OUT, 'weekly.md'), 'w').write(f"# 周报 {pr['weekly']['label']}（截至 {snap['date']}）\n\n" + '\n'.join(f'- {x}' for x in pr['weekly']['lines']) + '\n')
     if pr.get('err'): summ.append('补短板模块未取到：' + '；'.join(f'{k}（{v[:40]}）' for k, v in pr['err'].items()))
-    if rv: summ.insert(2, f"昨日立场复盘：{rv[-1]['date'][5:]}「{rv[-1]['title']}」→ {rv[-1]['verdict']}（{rv[-1]['why']}）" + ('，该条为回算' if rv[-1].get('src') == '按新规则回算' else ''))
+    if rv: summ.insert(2, f"昨日立场复盘：{rv[-1]['date'][5:]}「{rv[-1]['title']}」→ {rv[-1]['verdict']}（{rv[-1].get('reviewWhy') or rv[-1]['why']}）" + ('，该条为回算' if rv[-1].get('src') == '按新规则回算' else ''))
     summ.append(f"代码版本：{FC.get('code_ver') or '未标注'}（{EDITION}）")
     summ.append(f"资金口径：新浪板块资金（流入 − 流出）；主题指数与 PE：中证指数官网；资金面存档 {FC['history']['days']} 天")
     json.dump(dict(date=snap['date'], summary=summ, log=LOG), open(os.path.join(OUT, 'run_report.json'), 'w'), ensure_ascii=False, indent=1)

@@ -88,3 +88,36 @@ def test_serve_prior_snapshot(monkeypatch, tmp_path):
     assert '保存网页' in served and 'Workbuddy 版' in served
     assert release.payloads(served)['SNAP'] == snap
     assert (tmp_path/'current.html').read_text() == html
+
+def test_next_day_ledger_preserves_initial_reason(monkeypatch, tmp_path):
+    import pipeline
+    monkeypatch.setattr(pipeline,'OUT',str(tmp_path))
+    original = ROOT / 'workbuddy' / 'data' / 'ledger.json'
+    old = json.loads(original.read_text())
+    pending = old['stance'][-1]
+    assert pending['date']=='2026-12-16' and pending['status']=='待结算'
+    fc = copy.deepcopy(DATA['FC'])
+    fc['code_ver'] = '2026-12-19a'
+    cal = ['2026-12-16','2026-12-17']
+    series = {c:{'c':[r[4] for r in DATA['SNAP']['k'][c][-2:]]} for c in ('000001','000688')}
+    current = pipeline.ledger_update(fc, cal, series, original, DATA['TECH'])
+    prior = next(r for r in current['stance'] if r['date']==cal[0])
+    assert prior['why']==pending['why'] and prior['reviewWhy'] and prior['status']=='已结算'
+    assert current['stance'][-1]['codeVersion']=='2026-12-19a'
+    assert current['stance'][-1]['src']=='当日生成'
+    release.validate(HTML,cal[-1],DATA['FC']['code_ver'],old,HISTORY[:-1],current,HISTORY)
+
+def test_seed_cannot_override_newer_shadow(monkeypatch,tmp_path):
+    import app
+    monkeypatch.setattr(app,'DATA',str(tmp_path))
+    monkeypatch.setattr(app,'SNAP',str(tmp_path/'snapshots'))
+    monkeypatch.setattr(app,'SHADOW',str(tmp_path/'.state'))
+    (tmp_path/'snapshots').mkdir()
+    for k, obj in [('ledger',LEDGER),('history',HISTORY),('version',dict(dataDate=HISTORY[-1]['date']))]:
+        (tmp_path / (k + '.json')).write_text(json.dumps(obj))
+    app.reconcile_upload()
+    for key in ('ledger','history','version'):
+        (tmp_path / (key+'.json')).write_bytes((ROOT / 'workbuddy/data' / (key+'.json')).read_bytes())
+    app.reconcile_upload()
+    assert json.loads((tmp_path/'ledger.json').read_text())==LEDGER
+    assert json.loads((tmp_path/'history.json').read_text())==HISTORY
