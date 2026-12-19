@@ -16,10 +16,15 @@ def _stance(L, start):
     ok = sum(e.get('verdict') == '对' for e in live); bad = sum(e.get('verdict') == '错' for e in live)
     return dict(n=len(live), ok=ok, bad=bad, neu=len(live) - ok - bad, rate=_ratio(ok, ok + bad), recalc=len(rows) - len(live))
 
-def _idx(L, start):
+def model_rows(L, version=None):
+    return [e for e in L.get('idx', []) if e.get('status') == '已结算' and e.get('kind','模型') == '模型'
+            and (version is None or e.get('ver','v1') == version)]
+
+
+def _idx(L, start, version=None):
     out = {}
     for H in (5, 20):
-        rows = [e for e in L.get('idx', []) if e.get('status') == '已结算' and e.get('H') == H and e.get('due', '') >= start]
+        rows = [e for e in model_rows(L, version) if e.get('H') == H and e.get('due', '') >= start]
         d = [e for e in rows if e.get('q50') is not None and e.get('close0') and e['q50'] != e['close0']]
         d = [e for e in d if e['close'] != e['close0']]
         dhit = sum((e['q50'] > e['close0']) == (e['close'] > e['close0']) for e in d)
@@ -55,11 +60,11 @@ def ledger_start(L, asof):
     ds = [e.get('date') for k in ('stance', 'idx', 'theme', 'manual') for e in L.get(k, []) if e.get('date')]
     return min(ds) if ds else asof
 
-def build(L, asof, closes):
+def build(L, asof, closes, version=None):
     a = dt.date.fromisoformat(asof); first = ledger_start(L, asof); periods = []
     for key, label, days in PERIODS:
         start = (a - dt.timedelta(days=days)).isoformat() if days else first
-        periods.append(dict(key=key, label=label, start=start, stance=_stance(L, start), idx=_idx(L, start), theme=_theme(L, start),
+        periods.append(dict(key=key, label=label, start=start, stance=_stance(L, start), idx=_idx(L, start, version), theme=_theme(L, start),
                             manual=_manual(L, start), market=_market(closes, start, asof)))
     return dict(asof=asof, min_n=MIN_N, since=first, periods=periods)
 

@@ -497,7 +497,7 @@ def build_policy(P, snap, today, cm=None):
 
 
 # ---------------- 周报 ----------------
-def weekly(date, L, closes, flows, policy, earn):
+def weekly(date, L, closes, flows, policy, earn, version=None):
     d0 = D(date); mon = d0 - dt.timedelta(days=d0.weekday())
     ws = mon.isoformat()
     W = dict(start=ws, end=date, label=f'{mon:%m/%d}–{d0:%m/%d}', idx={}, lines=[])
@@ -507,7 +507,7 @@ def weekly(date, L, closes, flows, policy, earn):
         if prev and cur:
             p0 = prev[-1][1]; hi = max(x[1] for x in cur); lo = min(x[1] for x in cur)
             W['idx'][c] = dict(name=nm, close=cur[-1][1], ret=round((cur[-1][1] / p0 - 1) * 100, 2), hi=hi, lo=lo, days=len(cur))
-    st = [e for e in L.get('stance', []) if ws <= e['date'] <= date]
+    st = [e for e in L.get('stance', []) if ws <= e['date'] <= date and e.get('src') == '当日生成']
     W['stance'] = [dict(date=e['date'], title=e['title'], posture=e.get('posture'), verdict=e.get('verdict')) for e in st]
     rs = [e for e in L.get('rside', []) if ws <= e['date'] <= date]
     W['rside'] = {}
@@ -516,7 +516,8 @@ def weekly(date, L, closes, flows, policy, earn):
         if x: W['rside'][c] = dict(first=x[0]['pos'], last=x[-1]['pos'], q=x[-1].get('q'), mode=x[-1].get('mode'))
     th = [e for e in L.get('theme', []) if e.get('H') == 5 and ws <= e['date'] <= date]
     if th: W['theme'] = dict(first=th[0]['top5'], last=th[-1]['top5'], new=[n for n in th[-1]['top5'] if n not in th[0]['top5']])
-    idx = [e for e in L.get('idx', []) if e.get('status') == '已结算' and ws <= (e.get('due') or '') <= date]
+    from review import model_rows
+    idx = [e for e in model_rows(L, version) if ws <= (e.get('due') or '') <= date]
     if idx: W['settled'] = dict(n=len(idx), hit80=sum(1 for e in idx if e.get('hit80')))
     W['events'] = [e for e in (policy or {}).get('cal', []) if date < e['d'] <= (d0 + dt.timedelta(days=9)).isoformat() and e['imp'] >= 2][:6]
     # 文字版
@@ -550,7 +551,7 @@ def build(raw, snap, FC, L, S, closes):
         try: out[k] = fn()
         except Exception as e: out[k] = None; out['err'][k] = f'整理失败：{str(e)[:100]}'
     if P.get('cons'): out['cons_raw'] = P['cons']['groups']     # 只用于存档（history.json），不进页面
-    try: out['weekly'] = weekly(snap['date'], L, closes, out.get('flows') or {}, out.get('policy') or {}, out.get('earn') or {})
+    try: out['weekly'] = weekly(snap['date'], L, closes, out.get('flows') or {}, out.get('policy') or {}, out.get('earn') or {}, FC.get('model_ver'))
     except Exception as e: out['weekly'] = None; out['err']['weekly'] = str(e)[:100]
     return out
 

@@ -836,6 +836,10 @@ function marketView(raw) {
   return {groups, commodities:list(g.commodities), fx:list(g.fx), us_megacap:list(g.us_megacap),
     vix: good(g.vix) ? g.vix : null, sox:good(g.sox) ? g.sox : null, hstech:good(g.hstech) ? g.hstech : null};
 }
+function modelRows(from = '', to = FC.date) {
+  return (FC.ledger?.idx || []).filter(e => e.status === '已结算' && (e.kind || '模型') === '模型' &&
+    (e.ver || 'v1') === (FC.model_ver || 'v1') && e.due >= from && e.due <= to);
+}
 const Engine = (SNAP) => {
   const TK = (typeof TECH !== 'undefined' && TECH) ? TECH : null;   // 结构层（Python 算好，页面只读）
   const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
@@ -1514,7 +1518,7 @@ window.renderForecast = function () {
     if (TK && TK.stage_cond) { const o = TK.stage_cond;
       rows.push(['阶段条件概率', grid([['1 周', `BSS ${o['5'].oos.all.bss.toFixed(3)}`], ['1 月', `BSS ${o['20'].oos.all.bss.toFixed(3)}`]]), CRED.stage('5').replace('chip cred', 'chip'), '只用来控制节奏']); }
     rows.push(['主线排序（前 5 名）', grid(['5', '20'].map(H => [H === '5' ? '1 周' : '1 月', `超额 ${fmt.pct(FC.themes3.h[H].bt.main.ex)}（t ${FC.themes3.h[H].bt.main.t.toFixed(2)}）`])), ['5', '20'].some(H => Math.abs(FC.themes3.h[H].bt.main.t) >= 2) ? chip('ok', '显著') : chip('neutral', '不显著'), '同等条件下排先后']);
-    const L = FC.ledger || { idx: [] }, VER = FC.model_ver || 'v1', nDone = (L.idx || []).filter(e => e.status === '已结算' && (e.ver || 'v1') === VER).length;
+    const L = FC.ledger || { idx: [] }, VER = FC.model_ver || 'v1', nDone = modelRows().length;
     rows.push(['当期台账', grid([['已结算', `${nDone} 条（模型 ${VER}）`]]), chip('neutral', nDone < 20 ? '积累中' : '可比较'), nDone < 20 ? '满 20 条后再比较模型与修正层' : '见下方台账']);
     return `<div class="scroll-x"><table style="min-width:640px"><thead><tr><th>预测项</th><th>外样本结果</th><th>结论</th><th>怎么用</th></tr></thead><tbody>
       ${rows.map(([k, v, c, u]) => `<tr><th scope="row">${k}</th><td>${v}</td><td>${c}</td><td class="note ink">${u}</td></tr>`).join('')}</tbody></table></div>`;
@@ -2491,14 +2495,20 @@ const VAL = (() => {
 
   function body(p) {
     // 同期两个指数共用一个时间窗，按最早到期贪心选择互不重叠的观察期。
+    const rowsFor = H => modelRows(p.start,SC.asof).filter(r => r.H === H);
+    const metrics = H => {
+      const rows = rowsFor(H);
+      const dir = rows.filter(r => r.q50 != null && r.q50 !== r.close0 && r.close !== r.close0);
+      const n = rows.length, k = rows.filter(r => r.hit80).length;
+      return {n,k,hit80:n >= SC.min_n ? k/n : null,dir:dir.length >= SC.min_n ? dir.filter(r => (r.q50-r.close0)*(r.close-r.close0)>0).length/dir.length : null};
+    };
     const samples = H => {
-      const rows = (FC.ledger?.idx || []).filter(e => e.status === '已结算' && e.H === H && e.due >= p.start && e.due <= SC.asof && e.date < e.due && (!e.kind || e.kind === '模型'));
-      rows.sort((a,b) => a.due.localeCompare(b.due));
+      const rows = rowsFor(H).filter(r=>r.date < r.due).sort((a,b) => a.due.localeCompare(b.due));
       let end = '', n = 0;
       for (const r of rows) if (r.date >= end) { n++; end = r.due; }
       return n;
     };
-    const s = p.stance, i5 = p.idx['5'], i20 = p.idx['20'], t5 = p.theme['5'], t20 = p.theme['20'];
+    const s = p.stance, i5 = metrics(5), i20 = metrics(20), t5 = p.theme['5'], t20 = p.theme['20'];
     const n80 = i5.n + i20.n, k80 = i5.k + i20.k, h80 = n80 >= SC.min_n ? k80 / n80 : null;
     const mk = c => p.market[c] ? `${sp(p.market[c].ret)}<small style="color:var(--muted)">（自 ${esc(p.market[c].from)}）</small>` : '—';
     const tiles = `<div class="tiles t4">
@@ -2513,13 +2523,13 @@ const VAL = (() => {
       <h3 style="margin:18px 0 6px">指数区间预测</h3>
       <div class="scroll-x"><table><thead><tr><th>期限</th><th>已结算</th><th>80% 区间覆盖率</th><th>中位方向命中</th></tr></thead>
       <tbody>${row('1 周', i5)}${row('1 月', i20)}</tbody></table></div>
-      <p class="note">80% 是目标区间覆盖率。涨跌判断另看中位方向。按模型预测到期日筛选、两指数合并去重后，1 周有 ${samples(5)} 个不重叠窗口，1 月有 ${samples(20)} 个。不重叠也不保证相互独立。</p>
+      <p class="note">仅计当前模型，旧版本与结构修正另列。80% 是目标区间覆盖率。涨跌判断另看中位方向。按模型预测到期日筛选、两指数合并去重后，1 周有 ${samples(5)} 个不重叠窗口，1 月有 ${samples(20)} 个。不重叠也不保证相互独立。</p>
       <h3 style="margin:18px 0 6px">主线前 5</h3>
       <div class="scroll-x"><table><thead><tr><th>期限</th><th>已结算</th><th>前 5 平均</th><th>全池平均</th><th>跑赢全池</th></tr></thead>
       <tbody>${trow('1 周', t5)}${trow('1 月', t20)}</tbody></table></div>
       <h3 style="margin:18px 0 6px">同期行情</h3>
       <div class="kv"><span>上证指数</span><b>${mk('000001')}</b></div><div class="kv"><span>科创50</span><b>${mk('000688')}</b></div>
-      <p class="note">口径：立场按立场日期、其余按到期日落在「${esc(p.label)}」（${esc(p.start)} 起）内统计；立场只计当日生成的条目；少于 ${SC.min_n} 条显示样本不足。中位方向命中 = 预测中位数相对起点的方向与实际一致的比例（新生成的统计剔除持平）。本页只做回看，不改动任何预测。</p>`;
+      <p class="note">口径：立场按立场日期、其余按到期日落在「${esc(p.label)}」（${esc(p.start)} 起）内统计；立场只计当日生成的条目；少于 ${SC.min_n} 条显示样本不足。中位方向命中 = 预测中位数相对起点的方向与实际一致的比例（剔除持平）。本页只做回看，不改动任何预测。</p>`;
   }
 
   window.renderScorecard = function () {
@@ -2712,7 +2722,12 @@ const PRO = (() => {
 
   // ---------- 本周周报（阶段复盘页） ----------
   function weeklyPanel() {
-    const w = X && X.weekly; if (!w) return '';
+    const saved = X && X.weekly; if (!saved) return '';
+    const w = {...saved, stance:(FC.ledger?.stance || []).filter(r=>r.date>=saved.start && r.date<=saved.end && r.src==='当日生成')};
+    const done = w.stance.filter(x=>x.verdict);
+    const rows = modelRows(saved.start,saved.end);
+    w.lines = saved.lines.map(l=>l.startsWith('立场：') ? `当日生成立场 ${w.stance.length} 次，已检验 ${done.length} 次（对 ${done.filter(s=>s.verdict==='对').length} · 错 ${done.filter(s=>s.verdict==='错').length} · 中性 ${done.filter(s=>s.verdict==='中性').length}），回算不计。` :
+      l.startsWith('本周到期的区间预测') ? `本周到期的模型区间预测 ${rows.length} 条，80% 区间覆盖 ${rows.filter(r=>r.hit80).length} 条。` : l);
     const ix = Object.values(w.idx || {});
     const lab = { 0: '空仓', 0.5: '半仓', 1: '满仓' };
     return `<section class="panel" data-nav="周报"><div class="ph"><h2>本周周报</h2><span class="sub">${esc(w.label)}，截至 ${md(w.end)}；每个交易日更新，周五为完整一周</span></div>
@@ -2721,7 +2736,7 @@ const PRO = (() => {
       <ol class="wklines">${w.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ol>
       ${w.stance && w.stance.length ? `<div class="scroll-x"><table class="ptab" style="min-width:420px"><thead><tr><th>日期</th><th>立场</th><th>姿态</th><th>次日检验</th></tr></thead><tbody>
         ${w.stance.map(s => `<tr><td class="num">${md(s.date)} <span class="faint">${wk(s.date)}</span></td><td>${esc(s.title)}</td><td>${esc(s.posture || '')}</td><td>${s.verdict ? `<span class="chip ${s.verdict === '对' ? 'ok' : s.verdict === '错' ? 'warn' : 'neutral'}">${s.verdict}</span>` : '<span class="faint">待检验</span>'}</td></tr>`).join('')}</tbody></table></div>` : ''}
-      <p class="note">周报由台账与当日数据自动生成，同一份文字另存为 weekly.md。</p></section>`;
+      <p class="note">周报按台账与当日数据生成。区间只计当前模型，立场不含回算。</p></section>`;
   }
 
   function bind(root) {
@@ -3275,8 +3290,8 @@ const PRO = (() => {
     SUMLINE['区间速览'] = `1 周 80% 区间：上证 ${rng('000001', '5')}，科创50 ${rng('000688', '5')}`;
   } catch (e) { }
   try {
-    const st = (FC.ledger.idx || []).filter(e => e.status === '已结算');
-    SUMLINE['台账'] = `${(FC.ledger.idx || []).length} 条指数预测，已结算 ${st.length} 条` + (st.length ? `，80% 区间命中 ${Math.round(st.filter(e => e.hit80).length / st.length * 100)}%` : '');
+    const st = modelRows();
+    SUMLINE['台账'] = `模型 ${FC.model_ver || "v1"} 已结算 ${st.length} 条` + (st.length ? `，80% 区间命中 ${Math.round(st.filter(e => e.hit80).length / st.length * 100)}%` : '');
   } catch (e) { }
   Object.entries(FOLD).forEach(([view, names]) => names.forEach(nm => {
     const sec = document.querySelector(`#view-${view} section.panel[data-nav="${nm}"]`); if (!sec) return;

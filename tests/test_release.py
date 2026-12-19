@@ -61,3 +61,30 @@ def test_walk_forward():
     assert audit.walk_forward(close[:90],pos[:90],80) is None
     pos[-2:] = 0.25
     assert audit.walk_forward(close,pos,80) == result
+
+def test_no_overlay_double_counting():
+    import review
+    rows = review.model_rows(LEDGER, 'v2')
+    assert len(rows) == 64 and sum(r['hit80'] for r in rows) == 55
+    assert len(review.model_rows({'idx':[rows[0],dict(rows[0],kind='结构修正'),dict(rows[0],ver='v1')]},'v2')) == 1
+
+
+def test_serve_prior_snapshot(monkeypatch, tmp_path):
+    import app
+    monkeypatch.setattr(app, 'DATA', str(tmp_path))
+    monkeypatch.setattr(app, 'SNAP', str(tmp_path / 'snapshots'))
+    day = DATA['SNAP']['date']
+    (tmp_path/'version.json').write_text(json.dumps(dict(codeVersion=DATA['FC']['code_ver'],dataDate=day)))
+    old = (ROOT / 'index.html').read_text()
+    snap = copy.deepcopy(DATA['SNAP'])
+    snap['gm']['vix'] = None
+    import re
+    html = re.sub(r'<script>const SNAP = .*?;</script>',lambda m: '<script>const SNAP = '+json.dumps(snap)+';</script>',old,count=1,flags=re.S)
+    (tmp_path/'current.html').write_text(html)
+    info = app.version_info()
+    assert info['uiVersion']=='2026-12-19a' and info['codeVersion']==DATA['FC']['code_ver']
+    assert 'VIX' in info['warnings'][0]
+    served = app.page().decode()
+    assert '保存网页' in served and 'Workbuddy 版' in served
+    assert release.payloads(served)['SNAP'] == snap
+    assert (tmp_path/'current.html').read_text() == html

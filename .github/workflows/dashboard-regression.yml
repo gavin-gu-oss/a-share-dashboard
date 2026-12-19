@@ -21,3 +21,21 @@ jobs:
       - run: python -m compileall -q workbuddy && python -m pytest -q tests/test_release.py workbuddy/pipeline/tests
       - run: python -m playwright install --with-deps chromium
       - run: python tests/check_views.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: A-share-dashboard
+          path: index.html
+          retention-days: 30
+      - name: Check public static mirror for this revision
+        continue-on-error: true
+        run: |
+          python - <<'PY'
+          import os, urllib.request, pathlib
+          url = 'https://raw.githack.com/' + os.environ['GITHUB_REPOSITORY'] + '/' + os.environ['GITHUB_SHA'] + '/index.html'
+          with urllib.request.urlopen(url, timeout=15) as resp:
+              body = resp.read()
+              print('PUBLIC', resp.status,resp.headers.get_content_type(),len(body),url)
+              assert resp.headers.get_content_type()=='text/html'
+              assert body==pathlib.Path('index.html').read_bytes()
+              print('PUBLIC EXACT')
+          PY

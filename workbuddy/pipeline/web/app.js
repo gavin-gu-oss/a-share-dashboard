@@ -542,8 +542,8 @@
     SUMLINE['区间速览'] = `1 周 80% 区间：上证 ${rng('000001', '5')}，科创50 ${rng('000688', '5')}`;
   } catch (e) { }
   try {
-    const st = (FC.ledger.idx || []).filter(e => e.status === '已结算');
-    SUMLINE['台账'] = `${(FC.ledger.idx || []).length} 条指数预测，已结算 ${st.length} 条` + (st.length ? `，80% 区间命中 ${Math.round(st.filter(e => e.hit80).length / st.length * 100)}%` : '');
+    const st = modelRows();
+    SUMLINE['台账'] = `模型 ${FC.model_ver || "v1"} 已结算 ${st.length} 条` + (st.length ? `，80% 区间命中 ${Math.round(st.filter(e => e.hit80).length / st.length * 100)}%` : '');
   } catch (e) { }
   Object.entries(FOLD).forEach(([view, names]) => names.forEach(nm => {
     const sec = document.querySelector(`#view-${view} section.panel[data-nav="${nm}"]`); if (!sec) return;

@@ -334,7 +334,7 @@ window.renderForecast = function () {
     if (TK && TK.stage_cond) { const o = TK.stage_cond;
       rows.push(['阶段条件概率', grid([['1 周', `BSS ${o['5'].oos.all.bss.toFixed(3)}`], ['1 月', `BSS ${o['20'].oos.all.bss.toFixed(3)}`]]), CRED.stage('5').replace('chip cred', 'chip'), '只用来控制节奏']); }
     rows.push(['主线排序（前 5 名）', grid(['5', '20'].map(H => [H === '5' ? '1 周' : '1 月', `超额 ${fmt.pct(FC.themes3.h[H].bt.main.ex)}（t ${FC.themes3.h[H].bt.main.t.toFixed(2)}）`])), ['5', '20'].some(H => Math.abs(FC.themes3.h[H].bt.main.t) >= 2) ? chip('ok', '显著') : chip('neutral', '不显著'), '同等条件下排先后']);
-    const L = FC.ledger || { idx: [] }, VER = FC.model_ver || 'v1', nDone = (L.idx || []).filter(e => e.status === '已结算' && (e.ver || 'v1') === VER).length;
+    const L = FC.ledger || { idx: [] }, VER = FC.model_ver || 'v1', nDone = modelRows().length;
     rows.push(['当期台账', grid([['已结算', `${nDone} 条（模型 ${VER}）`]]), chip('neutral', nDone < 20 ? '积累中' : '可比较'), nDone < 20 ? '满 20 条后再比较模型与修正层' : '见下方台账']);
     return `<div class="scroll-x"><table style="min-width:640px"><thead><tr><th>预测项</th><th>外样本结果</th><th>结论</th><th>怎么用</th></tr></thead><tbody>
       ${rows.map(([k, v, c, u]) => `<tr><th scope="row">${k}</th><td>${v}</td><td>${c}</td><td class="note ink">${u}</td></tr>`).join('')}</tbody></table></div>`;

@@ -556,14 +556,14 @@ def main():
     FC['ledger'] = ledger_for_page(L); FC['run_log'] = LOG[-12:]
     import review                                   # 2026-12-17a 阶段复盘：只读台账与日线，不影响任何预测
     closes = {'000001': [(r[0], r[2]) for r in raw['sh']], '000688': [(r[0], r[2]) for r in raw['kc']]}
-    FC['scorecard'] = review.build(L, snap['date'], closes)
+    FC['scorecard'] = review.build(L, snap['date'], closes, MODEL_VER)
     import pro as PRO
     try: FC['pro'] = PRO.build(raw, snap, FC, L, S, closes)
     except Exception as e: FC['pro'] = None; log('  补短板模块整理失败（不影响其余模块）：', e)
     FC['history'] = history_update(snap, os.path.join(WORK, 'history_prev.json'), PRO.slim(FC.get('pro')))
     if FC.get('pro'): FC['pro'].pop('cons_raw', None)
     n = build_page(snap, FC, T)
-    st = [e for e in L['idx'] if e['status'] == '已结算']
+    st = review.model_rows(L, MODEL_VER)
     log(f'✓ 完成：页面 {n/1024:.0f} KB；台账 {len(L["idx"])} 条指数预测，已结算 {len(st)} 条' + (f'，80% 区间命中 {np.mean([e["hit80"] for e in st]):.0%}' if st else ''))
     summ = [f"{snap['date']} 收盘：上证 {snap['idx']['000001']['q']['last']}（{snap['idx']['000001']['q']['change_pct']:+.2f}%），科创50 {snap['idx']['000688']['q']['last']}（{snap['idx']['000688']['q']['change_pct']:+.2f}%）"]
     for code, nm in (('000001', '上证'), ('000688', '科创50')):
@@ -593,7 +593,7 @@ def main():
     if FC.get('val'):
         summ.append('估值：' + '；'.join(f"{v['name']} PE {v['pe']}（5 年 {v['pct']['y5']:.0f}% 分位，{v['zone']['k']}" + (f"；{v['brk']['date'][5:]} 调样 PE {v['brk']['pe0']:.1f}→{v['brk']['pe1']:.1f}，分位跨口径只作参考" if v.get('brk') else '') + '）' for v in FC['val']['idx'].values()))
     else: summ.append('估值：本次未取到（中证官网 PE 不可用），页面估值模块隐藏')
-    if st: summ.append(f"台账：已结算 {len(st)} 条，80% 区间覆盖率 {np.mean([e['hit80'] for e in st]):.0%}（窗口有重叠，方向另计）")
+    if st: summ.append(f"台账：模型 {MODEL_VER} 已结算 {len(st)} 条，80% 区间覆盖率 {np.mean([e['hit80'] for e in st]):.0%}（窗口有重叠，方向另计）")
     stl = L.get('stance', [])
     if stl and stl[-1]['date'] == snap['date']: summ.insert(1, f"今日立场：{stl[-1]['title']}")
     rv = [e for e in stl if e['status'] == '已结算']

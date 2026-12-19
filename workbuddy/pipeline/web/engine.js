@@ -8,6 +8,10 @@ function marketView(raw) {
   return {groups, commodities:list(g.commodities), fx:list(g.fx), us_megacap:list(g.us_megacap),
     vix: good(g.vix) ? g.vix : null, sox:good(g.sox) ? g.sox : null, hstech:good(g.hstech) ? g.hstech : null};
 }
+function modelRows(from = '', to = FC.date) {
+  return (FC.ledger?.idx || []).filter(e => e.status === '已结算' && (e.kind || '模型') === '模型' &&
+    (e.ver || 'v1') === (FC.model_ver || 'v1') && e.due >= from && e.due <= to);
+}
 const Engine = (SNAP) => {
   const TK = (typeof TECH !== 'undefined' && TECH) ? TECH : null;   // 结构层（Python 算好，页面只读）
   const mean = a => a.reduce((s, x) => s + x, 0) / a.length;

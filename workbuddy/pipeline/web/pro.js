@@ -173,7 +173,12 @@ const PRO = (() => {
 
   // ---------- 本周周报（阶段复盘页） ----------
   function weeklyPanel() {
-    const w = X && X.weekly; if (!w) return '';
+    const saved = X && X.weekly; if (!saved) return '';
+    const w = {...saved, stance:(FC.ledger?.stance || []).filter(r=>r.date>=saved.start && r.date<=saved.end && r.src==='当日生成')};
+    const done = w.stance.filter(x=>x.verdict);
+    const rows = modelRows(saved.start,saved.end);
+    w.lines = saved.lines.map(l=>l.startsWith('立场：') ? `当日生成立场 ${w.stance.length} 次，已检验 ${done.length} 次（对 ${done.filter(s=>s.verdict==='对').length} · 错 ${done.filter(s=>s.verdict==='错').length} · 中性 ${done.filter(s=>s.verdict==='中性').length}），回算不计。` :
+      l.startsWith('本周到期的区间预测') ? `本周到期的模型区间预测 ${rows.length} 条，80% 区间覆盖 ${rows.filter(r=>r.hit80).length} 条。` : l);
     const ix = Object.values(w.idx || {});
     const lab = { 0: '空仓', 0.5: '半仓', 1: '满仓' };
     return `<section class="panel" data-nav="周报"><div class="ph"><h2>本周周报</h2><span class="sub">${esc(w.label)}，截至 ${md(w.end)}；每个交易日更新，周五为完整一周</span></div>
@@ -182,7 +187,7 @@ const PRO = (() => {
       <ol class="wklines">${w.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ol>
       ${w.stance && w.stance.length ? `<div class="scroll-x"><table class="ptab" style="min-width:420px"><thead><tr><th>日期</th><th>立场</th><th>姿态</th><th>次日检验</th></tr></thead><tbody>
         ${w.stance.map(s => `<tr><td class="num">${md(s.date)} <span class="faint">${wk(s.date)}</span></td><td>${esc(s.title)}</td><td>${esc(s.posture || '')}</td><td>${s.verdict ? `<span class="chip ${s.verdict === '对' ? 'ok' : s.verdict === '错' ? 'warn' : 'neutral'}">${s.verdict}</span>` : '<span class="faint">待检验</span>'}</td></tr>`).join('')}</tbody></table></div>` : ''}
-      <p class="note">周报由台账与当日数据自动生成，同一份文字另存为 weekly.md。</p></section>`;
+      <p class="note">周报按台账与当日数据生成。区间只计当前模型，立场不含回算。</p></section>`;
   }
 
   function bind(root) {

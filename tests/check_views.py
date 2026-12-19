@@ -13,7 +13,9 @@ import release
 original = Path(sys.argv[1]).read_text(encoding='utf-8') if len(sys.argv)>1 else (root/'index.html').read_text(encoding='utf-8')
 source = release.payloads(original)
 html = release.refresh_view(original)
-cases = ['regular','no-vix','bad-vix','apac','no-market','partial']
+cases = ['standalone','regular','no-vix','bad-vix','apac','no-market','partial']
+if len(sys.argv)>1:
+    cases.remove('standalone')  # current.html may still contain the old scripts
 with sync_playwright() as pw:
     browser = pw.chromium.launch()
     for width in (390, 1440):
@@ -34,6 +36,7 @@ with sync_playwright() as pw:
                 s.update(macro=None,ust=None)
             txt = json.dumps(s,ensure_ascii=False).replace('</','<\\/')
             variant = re.sub(r'<script>const SNAP = .*?;</script>', lambda m:'<script>const SNAP = '+txt+';</script>',html, count=1, flags=re.S)
+            if case == 'standalone': variant = original
             page.goto('about:blank')
             page.set_content(variant)
             for view in release.VIEWS:
@@ -43,7 +46,14 @@ with sync_playwright() as pw:
                 content = panel.inner_text()
                 assert len(content)>80 and not re.search(r'NaN|undefined%|Infinity%|null%',content), (width,case,view)
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+2"), (width,case,view,'overflow')
-            if case!='regular':
+                if view == 'forecast':
+                    page.locator('details[data-nav="结构回测"] summary').first.click(timeout=3000)
+                    page.locator('[data-sigtab="rule"]').click(timeout=3000)
+                    assert '滚动验证与成本敏感性' in panel.inner_text()
+                if view == 'scorecard':
+                    page.locator('#view-scorecard [data-k="all"]').click(timeout=3000)
+                    assert '不重叠窗口' in panel.inner_text()
+            if case not in ('regular','standalone'):
                 assert page.locator('#view-decision [role="status"]').count()
             assert not errors,(case,errors)
             print('OK',width,case)
