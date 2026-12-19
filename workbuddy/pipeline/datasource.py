@@ -129,11 +129,30 @@ def sector_flows():
                 inflow_count=sum(r['main_net_inflow_cny'] > 0 for r in ind), outflow_count=sum(r['main_net_inflow_cny'] < 0 for r in ind),
                 regime='mixed', top_inflow=ind[:5], top_outflow=ind[::-1][:5], unit='CNY', note='新浪板块资金：净流入 = 流入 − 流出（非超大单 + 大单口径）', concept_watch=tech)
 
+def market_missing(g):
+    g = g or {}
+    def valid(a):
+        return isinstance(a, dict) and all(isinstance(a.get(k), (float, int)) and np.isfinite(a[k])
+                                           for k in ('last', 'change_pct')) and a['last'] > 0
+    missing = [] if valid(g.get('vix')) else ['VIX']
+    for k, n, label in [('APAC',3,'亚太指数'), ('US',3,'美股指数'), ('EU',3,'欧洲指数'), ('FX',1,'美元指数')]:
+        if sum(valid(a) for a in ((g.get('groups') or {}).get(k) or [])) < n:
+            missing.append(label)
+    for k, label in [('sox','费城半导体'), ('hstech','恒生科技')]:
+        if not valid(g.get(k)): missing.append(label)
+    return missing
+
+
 def global_markets():
     q = hq(['rt_hkHSTECH', 'gb_$dji', 'gb_$ixic', 'gb_$inx', 'gb_$sox', 'gb_sox', 'b_NKY', 'b_KOSPI', 'b_HSI', 'b_DAX', 'b_CAC', 'b_FTSE', 'DINIW', 'znb_VIX',
             'hf_CL', 'hf_OIL', 'hf_XAU', 'hf_XAG', 'hf_CAD', 'hf_GC', 'hf_HG', 'fx_susdcny', 'fx_susdcnh', 'fx_susdjpy', 'fx_seurusd', 'fx_sgbpusd',
             'gb_aapl', 'gb_msft', 'gb_nvda', 'gb_googl', 'gb_amzn', 'gb_meta', 'gb_tsla', 'gb_avgo', 'gb_tsm'])
-    f = lambda x: float(x) if x not in ('', None) else None
+    def f(x):
+        try:
+            n = float(x)
+            return n if np.isfinite(n) else None
+        except (ValueError, TypeError):
+            return None
     def us(code, name):   # gb_：名称, 现价, 涨跌幅%, 时间, 涨跌额
         a = q.get(code); return None if not a or len(a) < 5 else dict(name=name, region='US', last=f(a[1]), change=f(a[4]), change_pct=f(a[2]))
     def bx(code, name, reg):   # b_：名称, 现价, 涨跌额, 涨跌幅%
@@ -141,18 +160,22 @@ def global_markets():
     def hf(code, name, unit):   # hf_：现价, , 买, 卖, 高, 低, 时间, 昨收
         a = q.get(code)
         if not a or len(a) < 8: return None
-        last, prev = f(a[0]), f(a[7]); return dict(name=name, last=last, prev_close=prev, change=last - prev, change_pct=round((last / prev - 1) * 100, 2), unit=unit, asof=a[12] if len(a) > 12 else None)
+        last, prev = f(a[0]), f(a[7])
+        if last is None or not prev: return None
+        return dict(name=name, last=last, prev_close=prev, change=last - prev, change_pct=round((last / prev - 1) * 100, 2), unit=unit, asof=a[12] if len(a) > 12 else None)
     def fx(code, pair, name):   # fx_：时间, 买, 卖, 昨收, 点差, 开, 高, 低, 现价
         a = q.get(code)
         if not a or len(a) < 9: return None
-        last, prev = f(a[8]), f(a[3]); return dict(pair=pair, name=name, last=last, prev_close=prev, change=last - prev, change_pct=round((last / prev - 1) * 100, 4))
+        last, prev = f(a[8]), f(a[3])
+        if last is None or not prev: return None
+        return dict(pair=pair, name=name, last=last, prev_close=prev, change=last - prev, change_pct=round((last / prev - 1) * 100, 4))
     US = [x for x in (us('gb_$dji', '道琼斯工业指数'), us('gb_$ixic', '纳斯达克综合指数'), us('gb_$inx', '标普500')) if x]
     sox = us('gb_$sox', '费城半导体指数') or us('gb_sox', '费城半导体指数')   # 不进分组，避免改变外围风险分的口径
     if sox: sox.update(symbol='SOX', source='新浪财经')
     AP = [x for x in (bx('b_NKY', '日经225', 'APAC'), bx('b_KOSPI', '韩国KOSPI', 'APAC'), bx('b_HSI', '恒生指数', 'APAC')) if x]
     EU = [x for x in (bx('b_DAX', '德国DAX30', 'EU'), bx('b_CAC', '法国CAC40', 'EU'), bx('b_FTSE', '英国富时100', 'EU')) if x]
-    a = q.get('DINIW'); dxy = dict(name='美元指数', region='FX', last=f(a[1]), change=f(a[1]) - f(a[3]), change_pct=round((f(a[1]) / f(a[3]) - 1) * 100, 2)) if a and len(a) > 3 else None
-    a = q.get('znb_VIX'); vix = dict(name='VIX恐慌指数', last=f(a[1]), change=f(a[2]), change_pct=f(a[3]), high=None, low=None, asof=f'{a[6]} {a[7]}' if len(a) > 7 else None) if a else None
+    a = q.get('DINIW'); dxy = dict(name='美元指数', region='FX', last=f(a[1]), change=f(a[1]) - f(a[3]), change_pct=round((f(a[1]) / f(a[3]) - 1) * 100, 2)) if a and len(a) > 3 and f(a[1]) and f(a[3]) else None
+    a = q.get('znb_VIX'); vix = dict(name='VIX恐慌指数', last=f(a[1]), change=f(a[2]), change_pct=f(a[3]), high=None, low=None, asof=f'{a[6]} {a[7]}' if len(a) > 7 else None) if a and len(a) >= 4 else None
     com = [x for x in (hf('hf_CL', 'WTI原油', 'USD/桶'), hf('hf_OIL', '布伦特原油', 'USD/桶'), hf('hf_XAU', '伦敦金现(XAU)', 'USD/盎司'), hf('hf_XAG', '伦敦银现(XAG)', 'USD/盎司'), hf('hf_CAD', 'LME铜', 'USD/吨')) if x]
     fxl = [x for x in (fx('fx_susdcny', 'USDCNY', '在岸人民币'), fx('fx_susdcnh', 'USDCNH', '离岸人民币'), fx('fx_susdjpy', 'USDJPY', '美元/日元'), fx('fx_seurusd', 'EURUSD', '欧元/美元'), fx('fx_sgbpusd', 'GBPUSD', '英镑/美元')) if x]
     mega = []
@@ -164,6 +187,12 @@ def global_markets():
     groups = dict(US=US, APAC=AP, EU=EU, FX=[dxy] if dxy else [], CMD=[dict(name=x['name'], region='CMD', last=x['last'], change=x['change'], change_pct=x['change_pct']) for x in (gc, hg) if x])
     a = q.get('rt_hkHSTECH')   # rt_hk：代码, 名称, 开, 昨收, 高, 低, 现价, 涨跌额, 涨跌幅%, …, 日期, 时间
     hst = dict(name='恒生科技指数', symbol='HSTECH', region='APAC', last=f(a[6]), change=f(a[7]), change_pct=f(a[8]), asof=f'{a[17]} {a[18]}' if len(a) > 18 else None, source='新浪财经') if a and len(a) > 8 and a[6] else None
+    def valid(r):
+        return r and (r.get('last') or 0) > 0 and r.get('change_pct') is not None
+    for k, rows in groups.items():
+        rows[:] = [r for r in rows if valid(r)]
+    mega, com, fxl = ([r for r in rows if valid(r)] for rows in (mega, com, fxl))
+    vix, sox, hst = (r if valid(r) else None for r in (vix, sox, hst))
     return dict(indices=US + AP + EU + groups['FX'] + groups['CMD'], groups=groups, us_megacap=mega, commodities=com, fx=fxl, vix=vix, sox=sox, hstech=hst)
 
 UST_URL = 'https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/{y}/all?type=daily_treasury_yield_curve&field_tdr_date_value={y}&page&_format=csv'
@@ -332,7 +361,14 @@ def fetch_all(today):
         snap['sectors'] = sector_flows(); SRC.append(dict(source='新浪财经 · 板块资金', used_for='行业与概念资金流', status='ok'))
     except Exception as e:
         raise RuntimeError(f'板块资金取数失败：{e}')
-    snap['gm'] = global_markets(); SRC.append(dict(source='新浪财经 · 外盘', used_for='美股 / 亚太 / 欧洲 / 汇率 / 商品 / VIX', status='ok'))
+    try:
+        snap['gm'] = global_markets()
+    except Exception as err:
+        snap['gm'] = {}
+        print('外盘请求异常', type(err).__name__)
+    missing = market_missing(snap['gm'])
+    SRC.append(dict(source='新浪财经 · 外盘', used_for='美股 / 亚太 / 欧洲 / 汇率 / 商品 / VIX',
+                    status='缺失 ' + '、'.join(missing) if missing else 'ok'))
     snap['macro'], snap['events'], snap['ust'] = macro(today)
     date = raw['sh'][-1][0]; now = dt.datetime.now(CST)
     closed = date < now.date().isoformat() or now.time() >= dt.time(15, 5)

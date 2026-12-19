@@ -335,7 +335,7 @@ window.renderForecast = function () {
       rows.push(['阶段条件概率', grid([['1 周', `BSS ${o['5'].oos.all.bss.toFixed(3)}`], ['1 月', `BSS ${o['20'].oos.all.bss.toFixed(3)}`]]), CRED.stage('5').replace('chip cred', 'chip'), '只用来控制节奏']); }
     rows.push(['主线排序（前 5 名）', grid(['5', '20'].map(H => [H === '5' ? '1 周' : '1 月', `超额 ${fmt.pct(FC.themes3.h[H].bt.main.ex)}（t ${FC.themes3.h[H].bt.main.t.toFixed(2)}）`])), ['5', '20'].some(H => Math.abs(FC.themes3.h[H].bt.main.t) >= 2) ? chip('ok', '显著') : chip('neutral', '不显著'), '同等条件下排先后']);
     const L = FC.ledger || { idx: [] }, VER = FC.model_ver || 'v1', nDone = (L.idx || []).filter(e => e.status === '已结算' && (e.ver || 'v1') === VER).length;
-    rows.push(['台账实盘', grid([['已结算', `${nDone} 条（模型 ${VER}）`]]), chip('neutral', nDone < 20 ? '积累中' : '可比较'), nDone < 20 ? '满 20 条后再比较模型与修正层' : '见下方台账']);
+    rows.push(['当期台账', grid([['已结算', `${nDone} 条（模型 ${VER}）`]]), chip('neutral', nDone < 20 ? '积累中' : '可比较'), nDone < 20 ? '满 20 条后再比较模型与修正层' : '见下方台账']);
     return `<div class="scroll-x"><table style="min-width:640px"><thead><tr><th>预测项</th><th>外样本结果</th><th>结论</th><th>怎么用</th></tr></thead><tbody>
       ${rows.map(([k, v, c, u]) => `<tr><th scope="row">${k}</th><td>${v}</td><td>${c}</td><td class="note ink">${u}</td></tr>`).join('')}</tbody></table></div>`;
   }
@@ -375,7 +375,7 @@ window.renderForecast = function () {
     const L = FC.ledger || { idx: [], manual: [] }, VER = FC.model_ver || 'v1';
     const stl = k => (L.idx || []).filter(e => e.kind === k && e.status === '已结算' && (e.ver || 'v1') === VER);
     const avg = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
-    grp(`台账实盘（模型 ${VER}）`);
+    grp(`当期台账（模型 ${VER}）`);
     [['结构修正', '结构修正层 · 三情景'], ['模型', '模型 · 三情景']].forEach(([k, nm2]) => { const d = stl(k), b = avg(d.map(e => e.brier));
       r.push(`<tr><td>${nm2}</td><td class="n num">${b == null ? '—' : 'Brier ' + b.toFixed(3)}</td><td class="n num">${d.length} 条已结算</td><td>${d.length < 20 ? '<span class="chip neutral">台账积累中</span>' : '<span class="chip ok">可比较</span>'}</td></tr>`); });
     const md0 = (L.manual || []).filter(m => m.status === '已结算'), mb = avg(md0.map(m => m.brier));
@@ -409,10 +409,18 @@ window.renderForecast = function () {
     const verdict = code => { const r = TK.rules[code]; return `${IDX[code].name} ${vchip(r.verdict)} ${r.mode === 'hold' ? '<span class="chip warn">当前：固定持有</span>' : '<span class="chip neutral">当前：按右侧三层择时</span>'}<span class="faint">（夏普差 ${f2(r.sharpe_diff)}，95% 区间 ${f2(r.ci[0])} ~ ${f2(r.ci[1])}；规则平均仓位 ${P(r.avg)}，${r.trades} 次调仓${r.cost ? `，每次按变动量扣 ${(r.cost * 100).toFixed(1)}% 成本` : ''}，起点 ${r.start}）</span>`; };
     return `<div class="scroll-x"><table style="min-width:620px"><thead><tr><th rowspan="2">仓位方式</th><th class="n" colspan="3">上证指数</th><th class="n" colspan="3">科创50</th></tr><tr><th class="n">年化</th><th class="n">最大回撤</th><th class="n">夏普</th><th class="n">年化</th><th class="n">最大回撤</th><th class="n">夏普</th></tr></thead><tbody>${body}</tbody></table></div>
       <div class="note" style="display:grid;gap:4px;margin-top:8px;color:var(--ink)"><div>${verdict('000001')}</div><div>${verdict('000688')}</div></div>
+      <details><summary>滚动验证与成本敏感性</summary>
+      <p class="note">每个指数以 488 个收益观察期预热，之后每 61 个交易日仅用当时已结算的记录重选模式。基准使用训练期的平均仓位，固定持有时为满仓。按下一日收盘执行，仓位变动扣 0.1%，压力情景扣 0.2%。按信号日此前 60 日涨跌幅超过 ±10% 区分行情。样本少于 60 天隐藏该组的日均超额。价格指数不含分红、现金收益或 ETF 跟踪误差。这是历史模拟，规则本身仍可能受选样影响。</p>
+      ${CODES.map(code => {
+        const a = TK.rules[code].audit;
+        if (!a) return '<p class="note">' + IDX[code].name + ' 暂无滚动验证结果。</p>';
+        const rows = Object.entries(a.regimes).map(([name, v]) => name + ' ' + v.n + ' 天，' + (v.excess_bp == null ? '样本不足' : v.excess_bp.toFixed(2) + ' bp/日')).join(' · ');
+        return `<h4>${IDX[code].name} · ${a.folds} 段 / ${a.n} 日</h4><p>模拟年化 ${fmt.pct(a.test.annual)}，基准 ${fmt.pct(a.benchmark.annual)}，双倍成本 ${fmt.pct(a.stress.annual)}，模拟最大回撤 ${fmt.pct(a.test.dd)}。</p><p class="note">相对基准日均超额　${rows}</p>`;
+      }).join('')}</details>
       ${(() => { const R = ((FC.ledger || {}).rside || []); if (!R.length) return '';
-        const one = code => { const a = R.filter(e => e.code === code), s = a.filter(e => e.status === '已结算'); const cum = s.reduce((m, e) => m * (1 + e.ret), 1) - 1;
-          return `${IDX[code].name}：自 ${a[0].date} 起记录 ${a.length} 天，已结算 ${s.length} 天，按规则仓位累计 ${fmt.pct(cum)}（${a[a.length - 1].mode === 'hold' ? '固定持有，只作对照' : '择时'}）`; };
-        return `<p class="note" style="color:var(--ink)"><b>实盘跟踪</b>：${one('000001')}；${one('000688')}。每天收盘记一次右侧仓位，次日收盘成交，按再下一日的涨跌结算，与回测同一口径。</p>`; })()}
+        const one = code => { const a = R.filter(e => e.code === code), s = a.filter(e => e.status === '已结算'); if (!a.length) return IDX[code].name + ' 暂无记录'; const cum = s.reduce((m, e) => m * (1 + e.ret), 1) - 1;
+          return `${IDX[code].name}：自 ${a[0].date} 起记录 ${a.length} 天，已结算 ${s.length} 天，右侧信号毛收益 ${s.length ? fmt.pct(cum) : '待结算'}（${a[a.length - 1].mode === 'hold' ? '固定持有，只作对照' : '择时'}）`; };
+        return `<p class="note" style="color:var(--ink)"><b>右侧信号模拟跟踪</b>：${one('000001')}；${one('000688')}。每天收盘记一次右侧仓位，次日收盘成交，按再下一日的涨跌结算。这里未扣费，固定持有部分仅对照；回测另计交易成本。</p>`; })()}
       <p class="note">执行模式：夏普差 ≤ −0.10 的指数改为固定持有，阶段与确认清单只作提示（每天按最新回测重算）。2026-12-09 对上证另试过「只在下跌阶段降仓」「跌破 60 日低点止损、站回 MA20 再加回」「MA60 趋势过滤」，夏普差分别为 −0.06、−0.27、−0.12，都没有跑赢恒定仓位。</p>
       <p class="note">第 t 天收盘出信号、第 t+1 天收盘成交（从 t+2 天起计收益），不计交易成本；仓位 = 右侧三层的当日仓位：三选二触发 50%，质量分 ≥ 2/4 加到 100%，连续 2 日收盘跌破 MA20 归零（2026-12-17b 起；此前回测的是「30% 核心仓 + 三批分批」）。恒定仓位取规则的平均仓位，用来排除「多拿了仓位」的影响。夏普差的区间用 20 日分块自助法抽样 1,000 次得到，区间跨过 0 即差异不显著。</p>`;
   }
@@ -514,7 +522,7 @@ window.renderForecast = function () {
     const row = (k, f, note) => `<div class="cx-r"><div class="cx-k">${k}</div>${cols.map(c => `<div class="cx-c">${f(c)}</div>`).join('')}${note ? `<div class="cx-n">${note}</div>` : ''}</div>`;
     return `<div class="cmx">
       <div class="cx-h"><span></span><span><i class="idot" style="background:var(--c-sh)"></i>上证指数</span><span><i class="idot" style="background:var(--c-kc)"></i>科创50</span></div>
-      ${row('1 周 80% 区间', c => rng(c, '5'), '区间按外样本校准；台账实盘的漏出看下方「预测台账」，独立样本少时不改校准')}
+      ${row('1 周 80% 区间', c => rng(c, '5'), '区间按外样本校准；当期台账的漏出看下方「预测台账」，独立样本少时不改校准')}
       ${row('1 个月 80% 区间', c => rng(c, '20'), '1 个月的校准证据弱于 1 周；科创50 波动大，1 个月 80% 区间本来就宽，做决定时看 50% 区间')}
       ${row('1 周最可能形态', shp, '三情景方向在回测里没有优势，只作参考')}
       ${TK ? row('阶段', stgC, TK.stage_cond ? `阶段对未来 1 周 / 1 月涨跌没有样本外预测力（BSS ${TK.stage_cond['5'].oos.all.bss.toFixed(3)} / ${TK.stage_cond['20'].oos.all.bss.toFixed(3)}），只用来控制节奏` : '') : ''}

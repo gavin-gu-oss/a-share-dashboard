@@ -183,6 +183,9 @@ def checks(snap, raw, cal, S):
         res.append([f'{snap["idx"][code]["name"]}收盘双源', f'新浪 {a} vs {src} {b}（差 {diff*100:.3f}%）', diff < 0.0005])
     kq = snap['idx']['000688']['q']
     res.append(['科创50 成分涨跌家数', f"涨 {kq.get('advancers')} / 跌 {kq.get('decliners')}（共 {kq.get('breadth_total') or 0} 只）", (kq.get('breadth_total') or 0) >= 40])
+    from datasource import market_missing
+    missing = market_missing(snap.get('gm'))
+    res.append(['外盘数据', '缺失 ' + '、'.join(missing) if missing else '完整', not missing])
     P = raw.get('theme_pool') or []; EXCLUDE.clear()
     for c in raw.get('theme_fail') or []: EXCLUDE[c] = '取数失败'
     miss = [q['name'] for c, q in THEME_QA.items() if q['last'] != d_tx]
@@ -294,6 +297,7 @@ MODEL_VER = 'v2'   # v2（10/23 晚）：同态样本按条件混入、跨指数
 def ledger_update(FC, cal, S, prev_path, T=None):
     from model_idx import classify
     L = json.load(open(prev_path)) if os.path.exists(prev_path) else {'idx': [], 'theme': []}
+    prior = {id(e) for rows in L.values() if isinstance(rows, list) for e in rows}
     L.setdefault('manual', [])
     for e in L['idx']: e.setdefault('kind', '模型'); e.setdefault('ver', 'v1')
     date = FC['date']; ci = {d: i for i, d in enumerate(cal)}; made = dt.datetime.now(CST).strftime('%Y-%m-%d %H:%M')
@@ -376,7 +380,10 @@ def ledger_update(FC, cal, S, prev_path, T=None):
         if (date, int(H)) in tk: continue
         sc = FC['themes3']['h'][H]['score']
         if not any(x is not None for x in sc): continue   # 当天没有任何主题指数参与排名（中证尚未发布）：不入账，避免空池条目永远无法结算
-        o = sorted(range(len(sc)), key=lambda k: -(sc[k] if sc[k] is not None else -1))[:5]
+        o = sorted((k for k, score in enumerate(sc) if score is not None), key=lambda k: -sc[k])[:5]
+        if len(o) < 5:
+            log('  ✗ 主题指数有效候选不足 5 个，跳过主线预测入账')
+            continue
         codes = FC['themes']['codes']
         L['theme'].append(dict(date=date, H=int(H), top5=[names[k] for k in o], codes=[codes[k] for k in o], pool=[c for k, c in enumerate(codes) if sc[k] is not None],
                                made=made, univ=UNIV, method=THEME_METHOD, status='待结算'))
@@ -409,8 +416,15 @@ def ledger_update(FC, cal, S, prev_path, T=None):
         if not rets: continue
         keys = e.get('codes') if e.get('univ') == 'v3' else e['top5']
         top = [rets[n] for n in keys if n in rets]; allr = list(rets.values())
+        if not top or len(top) != len(keys) or len(rets) != len(lst):
+            log(f"  ✗ 主题指数结算缺价 {e['date']} H={e['H']}，保留待结算")
+            continue
         e.update(status='已结算', due=cal[i + e['H']], top_ret=round(float(np.mean(top)), 5), all_ret=round(float(np.mean(allr)), 5),
                  top_up=round(float(np.mean([x > 0 for x in top])), 3), all_up=round(float(np.mean([x > 0 for x in allr])), 3))
+    for book in ('idx', 'theme', 'stance', 'manual', 'rside'):
+        for entry in L.get(book, []):
+            if id(entry) not in prior:
+                entry['codeVersion'] = FC.get('code_ver')
     json.dump(L, open(os.path.join(OUT, 'ledger.json'), 'w'), ensure_ascii=False, indent=0)
     return L
 
@@ -450,7 +464,11 @@ def history_update(snap, prev_path, pro=None):
     H = json.load(open(prev_path)) if os.path.exists(prev_path) else []
     H = [h for h in H if h['date'] != snap['date']]
     sec = snap['sectors']; slim = lambda r: dict(name=r['name'], chg=r.get('change_pct'), net=r.get('main_net_inflow_cny'), ratio=r.get('main_net_ratio_pct'), amt=r.get('amount_cny'))
-    H.append(dict(date=snap['date'], source=sec.get('universe_label', ''), breadth=snap['breadth'],
+    present = {h['date'] for h in H}
+    before = [row[0] for row in (snap.get('k') or {}).get('000001', []) if row[0] < snap['date']]
+    if present and before and max(present) < max(before):
+        log(f'  ✗ 资金面存档不连续，上期 {max(present)}，上一交易日 {max(before)}，未填造历史')
+    H.append(dict(date=snap['date'], codeVersion=open(os.path.join(ROOT, 'VERSION')).read().strip(), source=sec.get('universe_label', ''), breadth=snap['breadth'],
                   idx={c: dict(close=v['q']['last'], chg=v['q']['change_pct'], adv=v['q'].get('advancers'), dec=v['q'].get('decliners'), amt=v['q'].get('amount_cny')) for c, v in snap['idx'].items()},
                   inflow_count=sec.get('inflow_count'), outflow_count=sec.get('outflow_count'),
                   top_in=[slim(r) for r in sec.get('top_inflow', [])], top_out=[slim(r) for r in sec.get('top_outflow', [])], concepts=[slim(r) for r in sec.get('concept_watch', [])],
@@ -492,10 +510,10 @@ def main():
     build_series(raw)
     from decode import load
     cal, S = load()
-    if not force and not offline and (cal[-1] != today.isoformat() or snap['status'].get('phase') != 'closed'):
+    if not offline and (cal[-1] != today.isoformat() or snap['status'].get('phase') != 'closed'):
         log(f'今天 {today} 无新收盘数据（最新日线 {cal[-1]}，快照状态 {snap["status"].get("label")}），不更新。'); return 3
     res, hard = checks(snap, raw, cal, S)
-    if not hard and not force: log('✗ 自检未通过，不发布'); return 1
+    if not hard: log('✗ 自检未通过，不发布'); return 1
     snap['dq'].setdefault('sources', [])
     snap['dq']['sources'] = [x for x in snap['dq']['sources'] if not str(x.get('source', '')).startswith('每日任务自检')] + \
         [dict(source=f'每日任务自检 · {n}', used_for=c, status='ok' if p else '注意') for n, c, p in res]
@@ -575,13 +593,13 @@ def main():
     if FC.get('val'):
         summ.append('估值：' + '；'.join(f"{v['name']} PE {v['pe']}（5 年 {v['pct']['y5']:.0f}% 分位，{v['zone']['k']}" + (f"；{v['brk']['date'][5:]} 调样 PE {v['brk']['pe0']:.1f}→{v['brk']['pe1']:.1f}，分位跨口径只作参考" if v.get('brk') else '') + '）' for v in FC['val']['idx'].values()))
     else: summ.append('估值：本次未取到（中证官网 PE 不可用），页面估值模块隐藏')
-    if st: summ.append(f"台账：已结算 {len(st)} 条，80% 区间命中 {np.mean([e['hit80'] for e in st]):.0%}")
+    if st: summ.append(f"台账：已结算 {len(st)} 条，80% 区间覆盖率 {np.mean([e['hit80'] for e in st]):.0%}（窗口有重叠，方向另计）")
     stl = L.get('stance', [])
     if stl and stl[-1]['date'] == snap['date']: summ.insert(1, f"今日立场：{stl[-1]['title']}")
     rv = [e for e in stl if e['status'] == '已结算']
-    live = [e for e in rv if e.get('src') != '按新规则回算']
-    if live: summ.append(f"立场复盘（只计当日生成的 {len(live)} 次）：对 {sum(e['verdict'] == '对' for e in live)} · 错 {sum(e['verdict'] == '错' for e in live)} · 中性 {sum(e['verdict'] == '中性' for e in live)}；回算 {len(rv) - len(live)} 次不计入")
-    l5 = [e for e in stl if e.get('v5') and e.get('src') != '按新规则回算']
+    live = [e for e in rv if e.get('src') == '当日生成']
+    if live: summ.append(f"立场复盘（只计当日生成的 {len(live)} 次）：对 {sum(e['verdict'] == '对' for e in live)} · 错 {sum(e['verdict'] == '错' for e in live)} · 中性 {sum(e['verdict'] == '中性' for e in live)}；回算或来源不明 {len(rv) - len(live)} 次不计入")
+    l5 = [e for e in stl if e.get('v5') and e.get('src') == '当日生成']
     if l5: summ.append(f"立场 5 日检验（只计当日生成的 {len(l5)} 次）：对 {sum(e['v5'] == '对' for e in l5)} · 错 {sum(e['v5'] == '错' for e in l5)} · 中性 {sum(e['v5'] == '中性' for e in l5)}（±1.5 倍 ATR）")
     summ.append(review.summary_line(FC['scorecard']))
     pr = FC.get('pro') or {}

@@ -101,9 +101,11 @@ const RV = (() => {
 
   // 外围：涨跌热力格
   function globe() {
-    const g = SNAP.gm, m = SNAP.macro, y = m.treasury_yields, f = m.us_economy;
+    const g = marketView(SNAP.gm), m = SNAP.macro || {}, y = m.treasury_yields, f = m.us_economy || {};
+    const num = n => Number.isFinite(n) ? n : '—';
     const c = (y && y.curve_pct) || {};
-    const u = SNAP.ust || (c['10Y'] ? { asof: y.asof, y10: c['10Y'], y30: c['30Y'], d10: y.change_10y_bp, d30: null, hist: null } : null);
+    const candidate = SNAP.ust || (c['10Y'] ? { asof: y.asof, y10: c['10Y'], y30: c['30Y'], d10: y.change_10y_bp, d30: null, hist: null } : null);
+    const u = candidate && candidate.asof && Number.isFinite(candidate.y10) && Number.isFinite(candidate.y30) ? candidate : null;
     const bp = d => d == null ? '<small class="faint">日变动 —</small>' : `<small class="${d > 0 ? 'neg' : d < 0 ? 'pos' : ''}">${d > 0 ? '+' : ''}${d}bp</small>`;
     const tile = (n, v, p, unit = '', inv = false) => `<div class="gt" style="background:${V.div(clamp((inv ? -p : p) / 3, -1, 1))};color:${V.divInk(clamp(p / 3, -1, 1))}" title="${esc(n)} ${v} ${fmt.pct(p / 100)}"><span>${esc(n)}</span><b>${fmt.pct(p / 100)}</b><small>${v}${unit}</small></div>`;
     const grp = (t, items) => `<div class="gg"><h3>${t}</h3><div class="gtiles">${items.join('')}</div></div>`;
@@ -114,22 +116,22 @@ const RV = (() => {
     const sc = [], add = (v, txt) => sc.push([v, txt]);
     if (g.sox) add(g.sox.change_pct > 1 ? 1 : g.sox.change_pct < -1 ? -1 : 0, `费城半导体 ${pc(g.sox)}`);
     if (g.hstech) add(g.hstech.change_pct > 1 ? 1 : g.hstech.change_pct < -1 ? -1 : 0, `恒生科技 ${pc(g.hstech)}`);
-    add(usN >= 2 ? 1 : usN === 0 ? -1 : 0, `美股三大指数 ${usN} 涨 ${g.groups.US.length - usN} 跌`);
-    add(g.vix.last >= 25 || g.vix.change_pct >= 10 ? -1 : g.vix.last < 16 ? 1 : 0, `VIX ${g.vix.last.toFixed(1)}（${pc(g.vix)}）`);
+    if (g.groups.US.length === 3) add(usN >= 2 ? 1 : usN === 0 ? -1 : 0, `美股三大指数 ${usN} 涨 ${g.groups.US.length - usN} 跌`);
+    if (g.vix) add(g.vix.last >= 25 || g.vix.change_pct >= 10 ? -1 : g.vix.last < 16 ? 1 : 0, `VIX ${g.vix.last.toFixed(1)}（${pc(g.vix)}）`);
     if (d20 != null) add(d20 <= -15 ? 1 : d20 >= 15 ? -1 : 0, `美债 10 年近 1 月 ${d20 > 0 ? '+' : ''}${Math.round(d20)}bp`);
     const gs = sc.reduce((a, [v]) => a + v, 0), pos = sc.filter(([v]) => v > 0).map(([, t]) => t), neg = sc.filter(([v]) => v < 0).map(([, t]) => t);
-    const [gt, gh] = gs >= 2 ? ['up', '外围偏暖，对科技情绪有支撑'] : gs <= -2 ? ['down', '外围偏弱，留意隔夜传导'] : pos.length && neg.length ? ['neutral', '外围分化，影响有限'] : ['neutral', '外围平稳，影响有限'];
+    const [gt, gh] = sc.length < 5 ? ['neutral', '外围信息不全，仅列出已取得的分项'] : gs >= 2 ? ['up', '外围偏暖，对科技情绪有支撑'] : gs <= -2 ? ['down', '外围偏弱，留意隔夜传导'] : pos.length && neg.length ? ['neutral', '外围分化，影响有限'] : ['neutral', '外围平稳，影响有限'];
     const gtl = V.jd(J.globe = { tone: gt, head: gh, why: `${pos.length ? `偏暖：${pos.join('、')}` : ''}${pos.length && neg.length ? '；' : ''}${neg.length ? `偏弱：${neg.join('、')}` : ''}${!pos.length && !neg.length ? sc.map(([, t]) => t).join('、') : ''}。外围对 A 股次日的影响尚未检验，只作背景。` });
     return `<section class="panel" data-nav="外围"><div class="ph"><h2>外围环境</h2><span class="sub">颜色 = 当日涨跌（±3% 封顶），绿涨红跌；VIX 反向，上升记红</span></div>${gtl}
       ${grp('股指', [...g.groups.US, ...g.groups.APAC.flatMap(a => /恒生指数/.test(a.name) && g.hstech ? [a, g.hstech] : [a]), ...g.groups.EU].map(a => tile(a.name.replace('恒生科技指数', '恒生科技').replace('指数', '').replace('综合', ''), fmt.pt(a.last), a.change_pct)))}
       ${grp('美股科技', [...(g.sox ? [tile('费城半导体', fmt.pt(g.sox.last), g.sox.change_pct)] : []), ...g.us_megacap.map(a => tile(a.name, a.last.toFixed(2), a.change_pct))])}
-      ${grp('商品 · 汇率 · 波动', [...g.commodities.map(a => tile(a.name.replace('(XAU)', '').replace('(XAG)', ''), fmt.pt(a.last), a.change_pct)), ...g.fx.slice(0, 3).map(a => tile(a.name, a.last.toFixed(4), a.change_pct)), tile('美元指数', g.groups.FX[0].last.toFixed(2), g.groups.FX[0].change_pct), tile('VIX', g.vix.last.toFixed(2), g.vix.change_pct, '', true)])}
+      ${grp('商品 · 汇率 · 波动', [...g.commodities.map(a => tile(a.name.replace('(XAU)', '').replace('(XAG)', ''), fmt.pt(a.last), a.change_pct)), ...g.fx.slice(0, 3).map(a => tile(a.name, a.last.toFixed(4), a.change_pct)), ...g.groups.FX.slice(0, 1).map(a => tile('美元指数', a.last.toFixed(2), a.change_pct)), g.vix ? tile('VIX', g.vix.last.toFixed(2), g.vix.change_pct, '', true) : '<div class="gt"><span>VIX</span><b>—</b><small>数据缺失</small></div>'])}
       <div class="rates2">
         ${u ? `<div class="gg" style="margin:0"><h3>美债收益率 · 10 年 / 30 年 <span class="faint" style="font-weight:500;letter-spacing:0">截至 ${u.asof.slice(5).replace('-', '/')} · ${esc(u.src || '')}</span></h3>
           <div class="ustg"><div style="min-width:0">${ustTable(u)}</div><div style="min-width:0">${u.hist ? ustChart(u.hist) : ''}</div></div>
           <p class="note">趋势按近 20 个交易日的变动划分：收益率 ≥ +15bp 为上行、≤ −15bp 为下行，其余为横盘；利差 ≥ +10bp 为走陡、≤ −10bp 为走平。分位 = 最新值在近 ${u.hist ? u.hist.length : '—'} 个交易日里的位置。只作描述，没有做过对 A 股的预测检验。</p></div>` : ''}
-        <div class="rkv r4"><div><span>联储目标区间</span><b>${f.fed_funds.target_lower_pct.toFixed(2)}–${f.fed_funds.target_upper_pct.toFixed(2)}%</b></div><div><span>下次决议</span><b>${(f.fomc_calendar.next || '—').slice(5) || '—'}</b></div>
-          <div><span>CPI / 核心</span><b>${f.cpi_yoy_pct}% / ${f.core_cpi_yoy_pct}%</b></div><div><span>失业率 · 非农</span><b>${f.unemployment_rate_pct}% · +${f.nonfarm_payrolls_chg_k}k</b></div></div>
+        <div class="rkv r4"><div><span>联储目标区间</span><b>${f.fed_funds?.target_lower_pct?.toFixed(2) ?? '—'}–${f.fed_funds?.target_upper_pct?.toFixed(2) ?? '—'}%</b></div><div><span>下次决议</span><b>${(f.fomc_calendar?.next || '—').slice(5) || '—'}</b></div>
+          <div><span>CPI / 核心</span><b>${num(f.cpi_yoy_pct)}% / ${num(f.core_cpi_yoy_pct)}%</b></div><div><span>失业率 · 非农</span><b>${num(f.unemployment_rate_pct)}% · ${num(f.nonfarm_payrolls_chg_k)}k</b></div></div>
       </div></section>`;
   }
   function ustTable(u) {

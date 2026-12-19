@@ -1,4 +1,13 @@
 // ===== 指标层 + 规则层：只从 SNAP 读原始数据，所有页面共用这里的结果 =====
+// 缺失数据保留为空。旧版快照可能缺整个分组，或含不完整的报价。
+function marketView(raw) {
+  const good = a => !!a && typeof a.name === 'string' && Number.isFinite(a.last) && a.last > 0 && Number.isFinite(a.change_pct);
+  const list = a => Array.isArray(a) ? a.filter(good) : [];
+  const g = raw || {}, groups = {};
+  for (const key of ['US','APAC','EU','FX']) groups[key] = list(g.groups?.[key]);
+  return {groups, commodities:list(g.commodities), fx:list(g.fx), us_megacap:list(g.us_megacap),
+    vix: good(g.vix) ? g.vix : null, sox:good(g.sox) ? g.sox : null, hstech:good(g.hstech) ? g.hstech : null};
+}
 const Engine = (SNAP) => {
   const TK = (typeof TECH !== 'undefined' && TECH) ? TECH : null;   // 结构层（Python 算好，页面只读）
   const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
@@ -78,12 +87,15 @@ const Engine = (SNAP) => {
   }
 
   function externalRisk() {
-    const gm = SNAP.gm;
-    const apac = gm.groups.APAC; const apacAvg = mean(apac.map(a => a.change_pct));
-    const vix = gm.vix;
-    const vixPart = clamp((vix.last - 12) / 18 * 100, 0, 100);
-    const apacPart = clamp(-apacAvg / 3 * 100, 0, 100);
-    return { score: 0.5 * vixPart + 0.5 * apacPart, apacAvg, vix, vixPart, apacPart, us: gm.groups.US };
+    const gm = marketView(SNAP.gm);
+    const { vix } = gm, apac = gm.groups.APAC;
+    const apacAvg = apac.length === 3 ? mean(apac.map(a => a.change_pct)) : null;
+    const vixPart = vix ? clamp((vix.last - 12) / 18 * 100, 0, 100) : null;
+    const apacPart = apacAvg == null ? null : clamp(-apacAvg / 3 * 100, 0, 100);
+    const missing = [!vix && 'VIX', apacAvg == null && '亚太指数'].filter(Boolean);
+    const note = missing.length ? missing.join('、') + ' 数据不全，暂停显示外围及综合风险分。指数仓位规则继续独立计算。' : '';
+    const score = missing.length ? null : (vixPart + apacPart) / 2;
+    return { score, apacAvg, vix, vixPart, apacPart, us: gm.groups.US, note };
   }
 
   // ---------- 简易历史分布预测：波动率标准化的经验分位 ----------
@@ -114,7 +126,7 @@ const Engine = (SNAP) => {
   const SH = indicators('000001'), KC = indicators('000688');
   const sSH = stateScore(SH), sKC = stateScore(KC);
   const rSH = riskScore(SH), rKC = riskScore(KC), ext = externalRisk();
-  const risk = 0.9 * (0.55 * rSH.score + 0.45 * rKC.score) + 0.1 * ext.score;
+  const risk = ext.score == null ? null : 0.9 * (0.55 * rSH.score + 0.45 * rKC.score) + 0.1 * ext.score;
 
   // 2026-12-18a 仓位方案 A：账户分两份，上证一份 50%、科创50 一份 50%（替代原来的 30% 占位底仓 + 阶段加减 + 风险分封顶）
   const SLEEVE = 50, shW = 0.5, kcW = 0.5, kcBase = 0.5, tilt = 0;
@@ -223,14 +235,14 @@ const Engine = (SNAP) => {
   const tot = SNAP.breadth.total, mktDecShare = tot.decliners / (tot.advancers + tot.decliners);
   const techOut = SNAP.sectors.top_outflow.filter(s => /通信|元件|半导体|电子|计算机|传媒/.test(s.name));
   const checks = [
-    { lvl: 'crit', title: `风险分 ${risk.toFixed(0)}`, hit: risk >= 70, rule: '风险分 ≥ 70', text: '处于高风险区，仓位上限封顶 40%，不加杠杆、不开科创50 弹性仓' },
+    { lvl: 'crit', title: `风险分 ${risk == null ? '待补数据' : risk.toFixed(0)}`, hit: risk >= 70, rule: '风险分 ≥ 70', text: '风险分只报警，仓位按各指数的执行规则确定' },
     { lvl: 'warn', title: `上证距一年低点 ${fmt.pct(dist(SH.close, SH.lo250.v))}`, hit: SH.close / SH.lo250.v - 1 <= 0.015, rule: '距一年低点 ≤ 1.5%', text: `今日盘中 ${fmt.pt(SH.l[SH.N - 1])} 已是近 250 个交易日最低` },
     { lvl: 'warn', title: `科创50 距一年低点 ${fmt.pct(dist(KC.close, KC.lo250.v))}`, hit: KC.close / KC.lo250.v - 1 <= 0.015, rule: '距一年低点 ≤ 1.5%', text: `一年低点 ${fmt.pt(KC.lo250.v)}（${KC.lo250.d}）` },
     { lvl: 'warn', title: `全市场 ${tot.decliners} 家下跌 / ${tot.advancers} 家上涨`, hit: mktDecShare >= 0.8, rule: '下跌家数占比 ≥ 80%', text: '普跌，个股层面难有胜率' },
     { lvl: 'warn', title: `科创50 距一年高点 ${fmt.pct(KC.dd)}`, hit: KC.dd <= -0.3, rule: '回撤 ≥ 30%', text: `高点 ${fmt.pt(KC.hi250.v)}（${KC.hi250.d}），波动大，仓位按波动折算` },
     { lvl: 'warn', title: `上证距一年高点 ${fmt.pct(SH.dd)}`, hit: SH.dd <= -0.15, rule: '回撤 ≥ 15%', text: `高点 ${fmt.pt(SH.hi250.v)}（${SH.hi250.d}）` },
     { lvl: 'warn', title: `科技板块主力净流出 ${fmt.yi(techOut.reduce((s, a) => s + a.main_net_inflow_cny, 0))}`, hit: techOut.length >= 3, rule: '净流出前 5 中科技类 ≥ 3 个', text: `${techOut.map(s => s.name).join('、')} 领跌，直接压制科创50` },
-    { lvl: 'warn', title: `亚太均跌 ${fmt.pct(ext.apacAvg / 100)}，VIX ${ext.vix.last}（${fmt.pctSigned(ext.vix.change_pct / 100)}）`, hit: ext.apacAvg <= -2 || ext.vix.change_pct >= 10, rule: '亚太均跌 ≥ 2% 或 VIX 日涨 ≥ 10%', text: '外围同步走弱，隔夜美股上涨未能传导' },
+    { lvl: 'warn', title: `亚太 ${ext.apacAvg == null ? '缺数据' : fmt.pct(ext.apacAvg / 100)}，VIX ${ext.vix ? ext.vix.last + '（' + fmt.pctSigned(ext.vix.change_pct / 100) + '）' : '缺数据'}`, hit: (ext.apacAvg != null && ext.apacAvg <= -2) || (ext.vix?.change_pct >= 10), rule: '亚太均跌 ≥ 2% 或 VIX 日涨 ≥ 10%', text: '已取得的外围行情触发预警' },
     { lvl: 'warn', title: `上证量比 ${SH.vr.toFixed(2)}`, hit: SH.vr < 0.8, rule: '量比 < 0.8（明显缩量）', text: '缩量阴跌，反弹缺少增量资金' },
     { lvl: 'warn', title: `科创50 量比 ${KC.vr.toFixed(2)}`, hit: KC.vr < 0.8, rule: '量比 < 0.8（明显缩量）', text: '缩量阴跌，反弹缺少增量资金' },
   ];

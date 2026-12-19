@@ -12,7 +12,7 @@ def _mean(xs): return sum(xs) / len(xs) if xs else None
 
 def _stance(L, start):
     rows = [e for e in L.get('stance', []) if e.get('status') == '已结算' and e.get('date', '') >= start]
-    live = [e for e in rows if e.get('src') != RECALC]
+    live = [e for e in rows if e.get('src') == '当日生成']
     ok = sum(e.get('verdict') == '对' for e in live); bad = sum(e.get('verdict') == '错' for e in live)
     return dict(n=len(live), ok=ok, bad=bad, neu=len(live) - ok - bad, rate=_ratio(ok, ok + bad), recalc=len(rows) - len(live))
 
@@ -21,6 +21,7 @@ def _idx(L, start):
     for H in (5, 20):
         rows = [e for e in L.get('idx', []) if e.get('status') == '已结算' and e.get('H') == H and e.get('due', '') >= start]
         d = [e for e in rows if e.get('q50') is not None and e.get('close0') and e['q50'] != e['close0']]
+        d = [e for e in d if e['close'] != e['close0']]
         dhit = sum((e['q50'] > e['close0']) == (e['close'] > e['close0']) for e in d)
         k = sum(bool(e.get('hit80')) for e in rows)
         out[str(H)] = dict(n=len(rows), k=k, hit80=_ratio(k, len(rows)), dir=_ratio(dhit, len(d)))

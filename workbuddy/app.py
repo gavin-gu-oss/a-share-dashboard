@@ -26,7 +26,8 @@ import datetime as dt
 import urllib.request, urllib.error
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
-SRV_VER = 'srv-1.2'
+import release
+SRV_VER = 'srv-1.3'
 # srv-1.2（2026-12-16）：只更新 /api/diag 的数据源连通性清单（代码包 2026-11-05a 起不再用监测站，2026-12-16a 新增纽约联储 / BLS / ECB / 美联储），其余不变。
 # srv-1.1（2026-11-01）：① 影子副本 data/.state/：发布会用上传包里的同名文件覆盖云端 data/（实测），
 #   启动时若发现上传的比影子旧，自动从影子恢复，发布不再需要先迁移；要有意用上传数据覆盖时，在 version.json 写 "override"。
@@ -42,9 +43,9 @@ KEEPALIVE_SEC = int(os.environ.get('KEEPALIVE_SEC', '45'))            # 实测�
 BOOT = {}
 CST = dt.timezone(dt.timedelta(hours=8))
 
-READY_AT = os.environ.get('HK_READY_AT', '18:00')        # 工作日几点后开始尝试当天更新（北京时间）
+READY_AT = os.environ.get('HK_READY_AT', '19:15')        # 工作日几点后开始尝试当天更新（北京时间）
 NODATA_AT = os.environ.get('HK_NODATA_AT', '21:00')      # 这个时间后仍"无新收盘数据" → 认定当天休市
-RETRY_MIN = int(os.environ.get('HK_RETRY_MIN', '60'))    # 自动重试间隔（分钟）
+RETRY_MIN = int(os.environ.get('HK_RETRY_MIN', '30'))    # 自动重试间隔（分钟）
 MAX_TRIES = int(os.environ.get('HK_MAX_TRIES', '6'))     # 每天自动尝试上限
 TTL_MIN = int(os.environ.get('HK_TTL_MIN', '10'))        # 后台复查间隔（分钟）
 RUN_TIMEOUT = int(os.environ.get('HK_RUN_TIMEOUT', '900'))   # 单次重建硬超时（秒）；实测 2 核约 410 秒，留余量；超时按失败处理
@@ -130,7 +131,7 @@ def code_version():
 
 def counts(ledger, history):
     L = ledger if isinstance(ledger, dict) else {}
-    c = {k: len(L.get(k) or []) for k in ('idx', 'theme', 'manual', 'stance')}
+    c = {k: len(L.get(k) or []) for k in release.BOOKS}
     c['history'] = len(history) if isinstance(history, list) else 0
     return c
 
@@ -168,6 +169,19 @@ def version_info():
          'server': SRV_VER, 'startedAt': STARTED,
          'serverTime': dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z'),
          'persistence': 'data/ + github' if gh_on() else 'data/', 'schedule': f'工作日 {READY_AT} 起（北京时间）'}
+    o['uiVersion'] = code_version()
+    o['pageCheck'] = 'structure-only'
+    o['warnings'] = (rjson(os.path.join(SNAP, f'{dd}.json'), {}) or {}).get('warnings') or []
+    try:
+        with open(os.path.join(DATA, 'current.html'), encoding='utf-8') as stream:
+            obj = release.payloads(stream.read())
+        if obj['SNAP']['date'] != dd:
+            raise ValueError('快照日期不一致')
+        o['warnings'] = list(dict.fromkeys(o['warnings'] + release.warnings(obj['SNAP'])))
+    except Exception:
+        o['pageCheck'] = 'invalid'
+        if status != 'building':
+            o.update(status='stale', lastError='页面快照未生成或不可读')
     if failed:
         o['lastError'] = last.get('error') or f"退出码 {last.get('exit')}"
     return o
@@ -334,6 +348,10 @@ def commit(run_dir, report, reason, rec):
         raise ValueError('台账条数减少，拒绝覆盖：' + '，'.join(shrink))
     date = report.get('date') or state_date(L, Hs)
     os.makedirs(SNAP, exist_ok=True)
+    extra = release.validate(html.decode('utf-8'), date, code_version(),
+                             rjson(os.path.join(DATA,'ledger.json')), rjson(os.path.join(DATA,'history.json')), L, Hs)
+    rec['bad'] = list(dict.fromkeys(extra + (rec.get('bad') or [])))
+    release.backup(DATA)
     meta_p = os.path.join(SNAP, f'{date}.json')
     prev = rjson(meta_p, {}) or {}
     meta = {'date': date, 'rev': int(prev.get('rev', 0)) + 1, 'codeVersion': code_version(), 'edition': 'Workbuddy 版',
@@ -350,8 +368,9 @@ def commit(run_dir, report, reason, rec):
                                                 'generatedAt': meta['generatedAt'], 'source': reason})
     rec['date'] = date
     log(f'✓ 重建成功：数据 {date}（第 {meta["rev"]} 版快照），台账 {new}')
-    prune()
     write_shadow(date)
+    release.backup(DATA)
+    prune()
     gh_push({'ledger.json': lraw, 'history.json': hraw, f'snapshots/{date}.json': json.dumps(meta, ensure_ascii=False, indent=1).encode()},
             f'A股决策台 Workbuddy 版 · 数据 {date}')
 
@@ -571,7 +590,7 @@ def diag():
 def state_tar():
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode='w:gz') as tar:
-        for name in ('ledger.json', 'history.json', 'current.html', 'version.json', 'runs.json', 'sched.json', 'snapshots'):
+        for name in ('ledger.json', 'history.json', 'current.html', 'version.json', 'runs.json', 'sched.json', 'snapshots', 'checkpoints'):
             p = os.path.join(DATA, name)
             if os.path.exists(p):
                 tar.add(p, arcname=f'data/{name}')
@@ -583,11 +602,13 @@ WIDGET = r'''
 <div id="wb-bar" style="position:fixed;left:50%;transform:translateX(-50%);top:calc(8px + env(safe-area-inset-top,0px));z-index:9999;display:none;font:12px -apple-system,'PingFang SC',sans-serif;background:#1b2f55;color:#fff;border-radius:999px;padding:6px 14px;box-shadow:0 2px 12px rgba(0,0,0,.18)"></div>
 <div style="position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:9999;font:12px -apple-system,'PingFang SC',sans-serif;text-align:right">
   <div id="wb-msg" style="display:none;margin-bottom:6px;max-width:260px;background:rgba(255,255,255,.96);color:#333;border-radius:10px;padding:8px 10px;box-shadow:0 2px 10px rgba(0,0,0,.12);line-height:1.5;text-align:left"></div>
+  <a href="snapshot.html" id="wb-save" download="A-share-dashboard.html" style="display:inline-block;background:var(--surface,#fff);color:var(--ink,#18345e);margin-right:6px;padding:7px 10px;border-radius:999px;border:1px solid #8994a9;text-decoration:none">保存网页</a>
   <button id="wb-btn" style="border:1px solid rgba(127,127,127,.35);background:rgba(255,255,255,.92);color:#1b2f55;border-radius:999px;padding:7px 12px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.08)">检查更新</button>
 </div>
 <script>(function(){
   var q = location.search || '', bar = document.getElementById('wb-bar'), btn = document.getElementById('wb-btn'), msg = document.getElementById('wb-msg');
   var shown = __DATE__, timer = null;
+  document.getElementById('wb-save').href = 'snapshot.html' + q;
   function note(t){ msg.style.display = t ? 'block' : 'none'; msg.textContent = t || ''; }
   function poll(){
     fetch('api/version' + q, {cache:'no-store'}).then(function(r){ return r.json(); }).then(function(v){
@@ -621,6 +642,12 @@ def page():
     p = os.path.join(DATA, 'current.html')
     html = open(p, encoding='utf-8').read() if os.path.exists(p) else PLACEHOLDER
     d = (rjson(os.path.join(DATA, 'version.json'), {}) or {}).get('dataDate') or ''
+    if html != PLACEHOLDER:
+        try:
+            html = release.refresh_view(html)
+        except Exception as exc:
+            log('页面兼容处理失败 ' + type(exc).__name__)
+            html = PLACEHOLDER.replace('还没有可展示的快照，数据正在准备中。请稍后刷新。','当前快照无法解析，请检查版本与备份。')
     w = WIDGET.replace('__DATE__', json.dumps(d))
     i = html.rfind('</body>')
     return (html[:i] + w + html[i:] if i >= 0 else html + w).encode('utf-8')
@@ -659,6 +686,15 @@ class H(BaseHTTPRequestHandler):
                 try: kick('页面访问')
                 except Exception: pass
                 return self.send(200, page(), 'text/html; charset=utf-8')
+            if r == '/snapshot.html':
+                path = os.path.join(DATA, 'current.html')
+                if not os.path.isfile(path):
+                    return self.send(404, {'error':'no_snapshot'})
+                with open(path, encoding='utf-8') as stream:
+                    content = release.refresh_view(stream.read())
+                content = content.replace('每个交易日收盘后自动更新。','此文件为收盘快照，数据日期见页首。')
+                return self.send(200, content.encode('utf-8'), 'text/html; charset=utf-8',
+                                 {'Content-Disposition': 'attachment; filename="A-share-dashboard.html"'})
             if r == '/api/version':
                 return self.send(200, version_info())
             if r == '/api/health':
@@ -745,6 +781,10 @@ def main():
     except Exception as e:
         BOOT['reconcile'] = f'对账失败（不影响运行）：{e}'
     log('启动对账：' + BOOT['reconcile'])
+    try:
+        release.backup(DATA)
+    except Exception as exc:
+        log('✗ 启动备份失败 ' + str(exc)[:150])
     boots.append({k: BOOT[k] for k in ('at', 'fp', 'deploy')}); wjson(os.path.join(DATA, '.boots.json'), boots[-50:])
     threading.Thread(target=ttl_loop, daemon=True).start()     # 启动不跑；后台复查与 GitHub 对账都在线程里
     threading.Thread(target=keepalive_loop, daemon=True).start()

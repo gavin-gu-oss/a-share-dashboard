@@ -811,9 +811,10 @@ ol.wklines { margin: 12px 0 10px; padding-left: 20px; display: grid; gap: 6px; f
 </div></header>
 
 <main>
+  <noscript>此看板需要 JavaScript 才能生成图表，请用浏览器打开。</noscript>
   <div class="pagetop"><h1 class="pgtitle" id="pgtitle">今日决策</h1><div class="stamp" id="stamp"></div></div>
   <nav class="secnav" aria-label="本页章节"><div class="secnav-in" id="secnav"></div></nav>
-  <div class="wrap view" id="view-decision"></div>
+  <div class="wrap view" id="view-decision"><p class="note" role="status">正在载入决策台。若内容未显示，请确认浏览器允许 JavaScript 并刷新页面。</p></div>
   <div class="wrap view" id="view-review" hidden></div>
   <div class="wrap view" id="view-forecast" hidden></div>
   <div class="wrap view" id="view-scorecard" hidden></div>

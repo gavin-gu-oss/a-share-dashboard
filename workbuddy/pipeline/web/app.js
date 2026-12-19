@@ -17,6 +17,9 @@
   // 每个模块顶部的一句话小结：全部由当天数据按固定规则生成，不加主观判断
 
   // ---------- 顶栏 ----------
+  if (R.ext.note && !SNAP.dq.sources.some(s => /外盘/.test(s.source) && !/^ok/.test(s.status))) {
+    SNAP.dq.sources = SNAP.dq.sources.map(s => /外盘/.test(s.source) ? {...s,status:'注意',used_for:R.ext.note} : s);
+  }
   const okSrc = SNAP.dq.sources.filter(s => /^ok/.test(s.status)).length;
   $('#stamp').innerHTML = `<span class="st-main"><span class="dot"></span>${esc(SNAP.status.label)} · <span class="num">${SNAP.date.slice(2)}</span> ${week(SNAP.date)}</span>
     <span class="st-x num">数据 ${SNAP.gen.slice(11, 16)}</span><span class="st-x">数据源 ${okSrc}/${SNAP.dq.sources.length} 正常</span>${FC.code_ver ? `<span class="st-x num" title="代码版本：同一版本 + 同一份数据 = 同样的结果">代码 ${esc(FC.code_ver)}</span>` : ''}`;
@@ -235,6 +238,7 @@
     return j;
   }
   function scoreJudge() {
+    if (R.risk == null) return {tone:'warn', tag:'数据不全', head:'综合风险分暂不可用', why:R.ext.note};
     const P = R.position, top = [...R.rSH.parts.map(p => ({ ...p, who: '上证' })), ...R.rKC.parts.map(p => ({ ...p, who: '科创50' }))].sort((a, b) => b.v - a.v)[0];
     const j = R.risk >= 70 ? { tone: 'crit', tag: '风险高', head: '风险高：只报警，仓位按右侧规则不变' } : R.risk >= 55 ? { tone: 'warn', tag: '风险偏高', head: '风险偏高：只报警，仓位按右侧规则不变' }
       : R.risk >= 40 ? { tone: 'neutral', tag: '风险中', head: '风险中等：仓位由右侧规则决定' } : { tone: 'up', tag: '风险低', head: '风险低：仓位由右侧规则决定' };
@@ -243,7 +247,7 @@
   }
   function srcJudge() {
     const src = SNAP.dq.sources, bad = src.filter(s => !/^ok/.test(s.status)), val = TK ? TK.validation || [] : [], vb = val.filter(v => !v.ok);
-    const ok = !bad.length && !vb.length && val.length;
+    const ok = !R.ext.note && !bad.length && !vb.length && val.length;
     return { tone: ok ? 'ok' : 'warn', tag: ok ? '可靠' : '注意', head: ok ? '数据可靠，今天的结论可以使用' : '部分数据异常，相关结论降级使用',
       why: `数据源 ${src.length - bad.length}/${src.length} 正常${bad.length ? `（${bad.slice(0, 2).map(s => `${esc(s.source)}：${esc(s.status)}`).join('；')}）` : ''}；${val.length ? `指标核对 ${val.length - vb.length}/${val.length} 一致` : '指标无外部参照，未核对'}。` };
   }
@@ -436,7 +440,7 @@
       <section class="panel" data-nav="明细与口径"><div class="ph"><h2>明细与口径</h2><span class="sub">默认收起，点开查看</span></div><div class="apx">
         ${apx('统计读数', JA.stats, readingsTable())}
         ${apx('评分拆解', JA.score, `<div class="cols" style="gap:28px">${partsBlock('上证 · 趋势分', sSH)}${partsBlock('科创50 · 趋势分', sKC)}${riskParts('上证 · 风险分', R.rSH)}${riskParts('科创50 · 风险分', R.rKC)}</div>
-          <p class="note">外围风险 ${r0(R.ext.score)}（VIX ${R.ext.vix.last}，亚太均跌 ${fmt.pct(R.ext.apacAvg / 100)}）→ 综合风险分 ${r0(R.risk)}。</p>`)}
+          <p class="note">${R.ext.note || `外围风险 ${r0(R.ext.score)}（VIX ${R.ext.vix.last}，亚太涨跌 ${fmt.pct(R.ext.apacAvg / 100)}）→ 综合风险分 ${r0(R.risk)}。`}</p>`)} 
         ${apx('口径与数据源', JA.src, methodBody())}
       </div></section>`;
     document.querySelectorAll('[data-kcode]').forEach(b => b.addEventListener('click', () => { kState.code = b.dataset.kcode; store.set('kcode', kState.code); drawK(); }));
@@ -507,10 +511,26 @@
   { const b = $('#sidetog'); if (b) b.addEventListener('click', () => { const v = !document.documentElement.classList.contains('side-min'); sideMin(v); store.set('sidemin', v); setTimeout(() => show(cur), 220); }); }
   let rt = null;
   window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { setTop(); if (Math.abs(window.innerWidth - lastW) > 8) show(cur); }, 180); });
-  window.renderDecision2();
-  renderReview();
-  if (window.renderForecast) window.renderForecast();
-  if (window.renderScorecard) window.renderScorecard();
+  for (const [key, render] of Object.entries({decision:window.renderDecision2, review:renderReview, forecast:window.renderForecast, scorecard:window.renderScorecard})) {
+    const box = $('#view-' + key);
+    try {
+      render();
+      if (!box.querySelector('section')) throw new Error('没有生成内容');
+      box.dataset.render = 'ok';
+    } catch (err) {
+      console.error('渲染异常', key, err);
+      box.dataset.render = 'error';
+      box.innerHTML = '<section class="panel" role="alert">本页暂时无法展示，请切换其他标签。数据日期 ' + esc(SNAP.date) + '</section>';
+      window.HK_DRAW[key] = [];
+    }
+    if (R.ext.note && (key === 'decision' || key === 'review')) {
+      const notice = document.createElement('div');
+      notice.setAttribute('role','status');
+      notice.style.cssText = 'padding:10px 14px;margin:8px 0 12px;border:1px solid var(--warn);border-radius:10px;color:var(--text);font-size:14px;line-height:1.6';
+      notice.textContent = R.ext.note;
+      box.prepend(notice);
+    }
+  }
   // 次要模块折叠：标题行显示该模块的结论（判断块的标签 + 一句话），点开看完整内容
   const FOLD = { decision: [], review: ['多周期', '信号矩阵', '相对强弱', '宽度', '资金', '科技概念', '资金与情绪', '外围', '盈利', '政策日历'],
     forecast: ['估值检验', '可信度', '结构回测', '台账'] };

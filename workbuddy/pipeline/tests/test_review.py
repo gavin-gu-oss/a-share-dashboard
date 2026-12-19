@@ -6,7 +6,7 @@ ASOF = '2026-12-16'
 CLOSES = {'000001': [('2026-10-20', 3600.0), ('2026-12-09', 3700.0), ('2026-12-16', 3622.14)],
           '000688': [('2026-10-20', 1300.0), ('2026-12-09', 1381.0), ('2026-12-16', 1343.79)]}
 
-def st(date, verdict, src=None):
+def st(date, verdict, src='当日生成'):
     e = dict(date=date, due=date, status='已结算', verdict=verdict, posture='观望', title='x')
     if src: e['src'] = src
     return e

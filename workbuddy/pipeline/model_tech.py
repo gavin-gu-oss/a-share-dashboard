@@ -560,6 +560,12 @@ def main():
         # 2026-12-09a：择时规则的夏普比率比同均值恒定仓位低 0.1 以上（上证回测 −0.24，95% 区间整段 < 0），该指数改为「固定持有」：
         # 阶段与确认清单只作提示，不分批、不因阶段调仓、不因失效位减仓（同期回测里 60 日低点止损同样跑输持有）
         rb = out['rules'][code]; rb['mode'] = 'hold' if rb['sharpe_diff'] <= HOLD_SHARPE_GAP else 'timing'
+        # 只附加诊断结果。历史信号在当日可见范围内计算。
+        try:
+            from audit import walk_forward
+            rb['audit'] = walk_forward(Is[code]['c'], RSs[code]['pos'], start, HOLD_SHARPE_GAP)
+        except Exception as err:
+            print('✗ 滚动验证未生成', code, type(err).__name__)
     MODES.update({c: out['rules'][c]['mode'] for c in out['rules']})
     # 事件日历：手工维护 + 联储日程
     today = snap['date']

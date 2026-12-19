@@ -5,11 +5,11 @@ window.renderDecision2 = function () {
   const T = (typeof TECH !== 'undefined' && TECH) ? TECH : null;
   const $ = s => document.querySelector(s);
   const sgn = x => (x > 0 ? 'up' : x < 0 ? 'down' : '');
-  const r0 = Math.round;
+  const r0 = x => Number.isFinite(x) ? Math.round(x) : '—';
   const md = d => d.slice(5).replace('-', '/');
   const week = d => '周' + '日一二三四五六'[new Date(d + 'T12:00:00Z').getUTCDay()];
   const pc = p => p == null ? '—' : `${r0(p * 100)}%`;
-  const riskLabel = r => r >= 70 ? ['高', 'crit'] : r >= 55 ? ['偏高', 'warn'] : r >= 40 ? ['中', 'neutral'] : ['低', 'ok'];
+  const riskLabel = r => r == null ? ['数据不全', 'neutral'] : r >= 70 ? ['高', 'crit'] : r >= 55 ? ['偏高', 'warn'] : r >= 40 ? ['中', 'neutral'] : ['低', 'ok'];
   const stateTone = s => ({ '上升': 'up', '右侧确认': 'up', '震荡': 'neutral', '止跌待确认': 'warn', '超跌': 'down', '下跌': 'down' }[s] || 'neutral');
   const tok = t => t === 'neutral' ? 'var(--muted)' : `var(--${t})`;
   const store = { get(k, d) { try { const v = localStorage.getItem('hk-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('hk-' + k, JSON.stringify(v)); } catch (e) { } } };
@@ -102,7 +102,7 @@ window.renderDecision2 = function () {
     </div>
     <div class="tiles">
       <div class="tile"><div class="tk">风险分</div>
-        ${V.gauge({ value: R.risk, label: '风险分', sub: rl, color: tok(rt), zones: [[0, 40, 'var(--ok)'], [40, 55, 'var(--faint)'], [55, 70, 'var(--warn)'], [70, 100, 'var(--crit)']] })}
+        ${R.risk == null ? '<div class="note" role="status">风险分<br>数据不全</div>' : V.gauge({ value: R.risk, label: '风险分', sub: rl, color: tok(rt), zones: [[0, 40, 'var(--ok)'], [40, 55, 'var(--faint)'], [55, 70, 'var(--warn)'], [70, 100, 'var(--crit)']] })}
         <div class="ts"><span class="chip ${rt}">${rl}</span> 越高越危险</div></div>
       <div class="tile"><div class="tk">目标权益仓位</div><div class="tv num">${r0(P.center)}%</div>
         <div class="ts">上证一份 ${r0(P.sh)}% + 科创50 一份 ${r0(P.kc)}%，现金 ${100 - r0(P.center)}%；执行容差 ±5</div>
@@ -202,7 +202,7 @@ window.renderDecision2 = function () {
       <span><small>上证一份</small><b class="num">${r0(P.sh)}%</b><small>${P.holdSH ? '固定持有' : (SH.tech && SH.tech.rside ? '右侧' + SH.tech.rside.label : sSH.state)} · 满额 ${P.sleeve}%</small></span><i>+</i>
       <span><small>科创50 一份</small><b class="num">${r0(P.kc)}%</b><small>${P.holdKC ? '固定持有' : (KC.tech && KC.tech.rside ? '右侧' + KC.tech.rside.label : sKC.state)} · 满额 ${P.sleeve}%</small></span><i>=</i>
       <span class="hl"><small>目标权益仓位</small><b class="num">${r0(P.center)}%</b><small>执行容差 ±5</small></span>
-      <span class="cap"><small>风险分 ${r0(R.risk)}</small><b class="num">${P.riskAlert ? '报警' : '正常'}</b><small>只报警，不封顶</small></span>
+      <span class="cap"><small>风险分 ${r0(R.risk)}</small><b class="num">${R.risk == null ? '未评估' : P.riskAlert ? '报警' : '正常'}</b><small>只报警，不封顶</small></span>
     </div>
     <div class="posbar" aria-label="目标仓位刻度">
       <div class="rail"></div><div class="capzone" style="left:100%"></div>
@@ -229,13 +229,13 @@ window.renderDecision2 = function () {
   const compRows = comp.map(c => `<div class="rc"><span>${c.k}<small> ×${c.w}</small></span>
       <span class="rcbar" title="上证 ${r0(c.sh)}"><i style="width:${c.sh}%;background:${lvlColor(c.sh)}"></i></span><b class="num">${r0(c.sh)}</b>
       <span class="rcbar" title="科创50 ${r0(c.kc)}"><i style="width:${c.kc}%;background:${lvlColor(c.kc)}"></i></span><b class="num">${r0(c.kc)}</b></div>`).join('')
-    + `<div class="rc"><span>外围<small> ×0.1</small></span><span class="rcbar wide"><i style="width:${R.ext.score}%;background:${lvlColor(R.ext.score)}"></i></span><b class="num" style="grid-column:6">${r0(R.ext.score)}</b></div>`;
+    + `<div class="rc"><span>外围<small> ×0.1</small></span><span class="rcbar wide"><i style="${R.ext.score == null ? 'display:none' : 'width:' + R.ext.score + '%;background:' + lvlColor(R.ext.score)}"></i></span><b class="num" style="grid-column:6">${r0(R.ext.score)}</b></div>`;
   const on = R.checks.filter(c => c.hit), off = R.checks.filter(c => !c.hit);
   const sigs = [...on, ...off].map(c => `<li class="${c.hit ? c.lvl : 'off'}"><span class="st" aria-hidden="true"></span><div><b>${c.title}</b><small>${c.hit ? '触发 · ' : ''}${c.rule}</small></div></li>`).join('');
   const riskPanel = `<section class="panel" data-nav="风险">
     <div class="ph"><h2>风险</h2><span class="sub">分项 0–100，越高越危险；权重为经验值，尚未检验</span><span class="right chip ${rt}">${r0(R.risk)} · ${rl}</span></div>
     <div class="rc rchead"><span></span><span><span class="idot" style="background:var(--c-sh)"></span>上证</span><span></span><span><span class="idot" style="background:var(--c-kc)"></span>科创50</span><span></span></div>
-    ${compRows}
+    ${R.ext.note ? '<p class="note">' + R.ext.note + '</p>' : ''}${compRows}
     <div class="h4row" style="margin-top:18px"><h4 class="h4">信号灯</h4><span class="sub">${on.length} 条触发 / ${R.checks.length} 条校验</span></div>
     <ul class="sigs">${sigs}</ul>
   </section>`;
