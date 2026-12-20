@@ -1,0 +1,17 @@
+.openai/
+.env*
+.venv/
+__pycache__/
+*.zip
+*.log
+calc/work/
+*.html
+!ui/template.html
+*.json
+!package.json
+!calc/pool.json
+!calc/events.json
+worker/
+dist/
+node_modules/
+.DS_Store
