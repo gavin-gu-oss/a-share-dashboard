@@ -40,6 +40,8 @@ for one in (meta.get('indices') or []):
 s['dq']['sources'].append(dict(source='境内指数',status='ok' if len(s['idx'])>=9 else '部分缺失'))
 import market
 report,hours=market.prepare(date,s,meta)
+import strategy
+raw['strategy']=strategy.prepare(date,s)
 json.dump(s,open('work/snap.json','w'))
 json.dump(raw,open('work/raw.json','w'))
 te.main()
@@ -49,7 +51,7 @@ for key,vals in hours.items():
     T['idx'][key]['m60']=intraday
     T['idx'][key]['mtf']['m60']=intraday['trend']
 T['overlay']={}
-fc=dict(date=date,themes=report,idx={},ledger={},model_ver='v2-C',code_ver='ChatGPT',dates=[])
+fc=dict(date=date,themes=report,idx={},ledger={},model_ver='v2-C',code_ver='r7-long-window-v1',dates=[])
 cc=[np.array([p[2] for p in raw[x]]) for x in ['sh','kc']]
 for i,k in enumerate(codes):
     z=T['idx'][k];d=z['d'];c=cc[i];now=c[-1]

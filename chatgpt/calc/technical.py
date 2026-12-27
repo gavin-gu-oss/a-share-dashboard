@@ -458,6 +458,20 @@ def main():
         STs[code] = stage_series(I, E)
         RSs[code] = rside_series(I, STs[code][0])
     GIDX.update({x: i for i, x in enumerate(DATES['000001'])})
+    # Canonical expanding historical evaluation for mode and right-side position state;
+    # recent indicators/forecast presentation still use the existing rolling year.
+    import strategy, sys
+    out['strategy_version'] = strategy.VERSION
+    for code in series:
+        rule, long_dates, long_rs = strategy.assess(sys.modules[__name__], code, raw.get('strategy',{}).get(code,[]),
+                                                  snap['date'], snap['idx'][code]['q']['last'])
+        ix = {d:i for i,d in enumerate(long_dates)}
+        missing = [d for d in DATES[code] if d not in ix]
+        if missing:
+            raise ValueError(f"{code}: long history missing rolling-window dates: {missing[:3]}")
+        aligned = np.array([ix[d] for d in DATES[code]])
+        RSs[code] = {k:v[aligned] for k,v in long_rs.items()}
+        out['rules'][code] = rule
     for code, rows in series.items():
         I, E = Is[code], Es[code]; st, kk, lowref = STs[code]; d = DATES[code]; DATES_CUR = d
         t = len(I['c']) - 1; c = I['c']
@@ -548,12 +562,6 @@ def main():
         elif E['bd'][t - 2:t + 1].any(): act = '放量破位'
         elif E['bo'][t - 2:t + 1].any(): act = '放量突破'
         out['idx'][code]['active'] = act
-    for code in Is:
-        DATES_CUR = DATES[code]
-        st,kk,_ = STs[code]
-        rb = rule_backtest(Is[code], st, kk, 80, RSs[code])
-        rb['mode']='hold' if rb['sharpe_diff']<=HOLD_SHARPE_GAP else 'timing'
-        out['rules'][code]=rb
     MODES.update({c: out['rules'][c]['mode'] for c in out['rules']})
     # 事件日历：手工维护 + 联储日程
     today = snap['date']

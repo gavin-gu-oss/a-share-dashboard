@@ -1,0 +1,10 @@
+import {Storage} from '@google-cloud/storage';
+import worker from '../chatgpt/worker/index.js';
+import {adaptBucket} from './storage.mjs';
+import {makeServer} from './http.mjs';
+const name=process.env.DESK_GCS_BUCKET, token=process.env.DESK_WRITE_TOKEN, readToken=process.env.DESK_READ_TOKEN;
+if(!name)throw Error('DESK_GCS_BUCKET required');
+const bucket=adaptBucket(new Storage().bucket(name));
+const server=makeServer(worker,bucket,token,readToken!==undefined?{readToken}:undefined);
+server.listen(Number(process.env.PORT||8080),'0.0.0.0');
+process.on('SIGTERM',()=>server.close(()=>process.exit(0)));

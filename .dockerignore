@@ -1,0 +1,10 @@
+**
+!gemini/
+!gemini/package.json
+!gemini/package-lock.json
+!gemini/*.mjs
+!gemini/Dockerfile
+!chatgpt/
+!chatgpt/package.json
+!chatgpt/worker/
+!chatgpt/worker/index.js

@@ -52,7 +52,7 @@ def make(old):
  return re.sub(r'/\*([A-Z0-9]+)\*/',inject,template)
 B=io.BytesIO()
 with zipfile.ZipFile(B,'w',compression=zipfile.ZIP_DEFLATED) as z:
- for name in ('basis.json','market.py','pool.json','market_seed.json','technical.py','stance.py','day.py','decode.py','model_idx.py','events.json','audit.py'):z.write('calc/'+name,name)
+ for name in ('basis.json','market.py','pool.json','market_seed.json','technical.py','strategy.py','stance.py','day.py','decode.py','model_idx.py','events.json','audit.py'):z.write('calc/'+name,name)
 basis=json.loads(read('calc/basis.json'))
 vals=dict(zip=base64.b64encode(B.getvalue()).decode(),page=make(False),first=json.loads(read('calc/latest.json')),baseline=dict(rows=basis['rows'],sources=basis['archive']['sources']))
 Path('worker').mkdir(exist_ok=True)

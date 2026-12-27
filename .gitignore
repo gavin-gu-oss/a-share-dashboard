@@ -7,3 +7,20 @@ workbuddy/data/server.log
 workbuddy/pipeline/work/
 workbuddy/pipeline/out/
 __pycache__/
+*.pyc
+
+# 本地测试、虚拟环境与双端构建/运行产物（禁止提交私有 seed 与运行数据）
+.local-test/
+.venv/
+chatgpt/worker/
+chatgpt/dist/
+chatgpt/.openai/
+chatgpt/calc/work/
+chatgpt/calc/basis.json
+chatgpt/calc/market_seed.json
+chatgpt/calc/latest.json
+chatgpt/calc/tech_out.json
+gemini/node_modules/
+gemini/.env*
+gemini/private/
+gemini/dist/
